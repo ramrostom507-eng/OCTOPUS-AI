@@ -21,6 +21,9 @@ Initial arms planned: ChatMALIK, OMNIVEX, MAKSA ARAB, WOW MARKET, and SYRIA REAL
 ## Current status
 This repository is an early starter scaffold. The initial registry is in-memory, task routing is a placeholder, and App Factory currently creates a brief only. It is not yet a production service.
 
+## Control dashboard
+The Arabic control dashboard is served at `/`. Enter the server-side API token when prompted; the page keeps it in memory only and does not persist it in browser storage. The dashboard can list/register pending arms, request an App Factory brief, and view the audit log.
+
 ## Run locally
 1. Install Node.js 20+.
 2. Copy `.env.example` to `.env` and set a long random `OCTOPUS_API_TOKEN`.
