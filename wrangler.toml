@@ -5,5 +5,5 @@ compatibility_date = "2026-11-27"
 [[d1_databases]]
 binding = "DB"
 database_name = "octopus-core-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "07e5010a-4496-414b-8cf4-0cdc1d0bd53b"
 migrations_dir = "migrations"
