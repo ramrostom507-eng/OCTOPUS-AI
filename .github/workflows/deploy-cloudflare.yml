@@ -13,10 +13,10 @@ jobs:
       - name: Configure D1 and deploy Worker
         uses: cloudflare/wrangler-action@v3
         env:
-          OCTOPUS_API_TOKEN: \${{ secrets.OCTOPUS_API_TOKEN }}
+          OCTOPUS_API_TOKEN: ${{ secrets.OCTOPUS_API_TOKEN }}
         with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
           preCommands: |
             echo "$OCTOPUS_API_TOKEN" | npx wrangler secret put OCTOPUS_API_TOKEN
