@@ -1,4 +1,4 @@
-export const dashboardHtml = String.raw`<!doctype html>
+export const dashboardHtml = String.raw\`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,7 +20,7 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 </style></head>
 <body><main>
 <header class="top"><div class="brand"><div class="mark">🐙</div><div><h1>OCTOPUS AI</h1><div class="tag">ONE BRAIN. UNLIMITED ARMS. REAL-WORLD RESULTS.</div></div></div><div class="small">مركز القيادة والتحكم — الإصدار الأولي</div></header>
-<section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز API الخاص بالخادم. يبقى الرمز في ذاكرة الصفحة الحالية فقط ولا يُحفظ في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="off" placeholder="OCTOPUS API Token"><button id="connect" style="width:auto">اتصال</button></div><div id="connection" class="muted">غير متصل</div></section>
+<section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز API الخاص بالخادم. يبقى الرمز في ذاكرة الصفحة الحالية فقط ولا يُحفظ في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="off" placeholder="OCTOPUS API Token"><button id="connect" style="width:auto">اتصال</button></div><div id="connection" class="muted">غير متصل — أدخل الرمز واضغط اتصال قبل استخدام الأذرع.</div></section>
 <section class="grid">
 <div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
 <div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
@@ -32,12 +32,26 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 <script>
 let apiToken='';
 const $=id=>document.getElementById(id);
-async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({error:'Invalid response'}));if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
+async function api(path,method='GET',body){
+ if(!apiToken)throw new Error('يلزم إدخال رمز OCTOPUS API في قسم الاتصال الآمن ثم الضغط على اتصال.');
+ const r=await fetch(path,{method,headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const data=await r.json().catch(()=>({error:'Invalid response'}));
+ if(r.status===401)throw new Error('الرمز غير صحيح أو لا يطابق الرمز المضبوط في Cloudflare.');
+ if(r.status===503)throw new Error('رمز الخادم غير مضبوط في Cloudflare. تحقق من السر OCTOPUS_API_TOKEN.');
+ if(!r.ok)throw new Error(data.error||('HTTP '+r.status));
+ return data
+}
 function show(id,value){$(id).textContent=value}
-$('connect').onclick=async()=>{apiToken=$('token').value.trim();if(!apiToken){show('connection','أدخل الرمز أولاً');return}try{await api('/v1/arms');show('connection','متصل بالنواة بنجاح ✓');await loadArms()}catch(e){apiToken='';show('connection','فشل الاتصال: '+e.message)}};
+$('connect').onclick=async()=>{
+ apiToken=$('token').value.trim();
+ if(!apiToken){show('connection','أدخل الرمز أولاً ثم اضغط اتصال.');return}
+ show('connection','جارٍ التحقق من الرمز...');
+ try{await api('/v1/arms');show('connection','متصل بالنواة بنجاح ✓');await loadArms()}
+ catch(e){apiToken='';show('connection','فشل الاتصال: '+e.message)}
+};
 async function loadArms(){const d=await api('/v1/arms');$('arms').replaceChildren();if(!d.arms.length){show('arms','لا توجد أذرع مسجلة بعد.');return}d.arms.forEach(a=>{const el=document.createElement('div');el.className='item';el.textContent=a.name+' — '+a.status+'\n'+a.baseUrl+'\n'+(a.capabilities||[]).join(' • ');$('arms').append(el)})}
 $('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
 $('register').onclick=async()=>{try{const d=await api('/v1/arms','POST',{name:$('armName').value.trim(),baseUrl:$('armUrl').value.trim(),capabilities:$('armCaps').value.split(',').map(x=>x.trim()).filter(Boolean)});show('registerResult','تم إرسال التسجيل: '+d.arm.id+' — الحالة: '+d.arm.status);await loadArms()}catch(e){show('registerResult',e.message)}};
 $('makeBrief').onclick=async()=>{try{const d=await api('/v1/app-factory/brief','POST',{idea:$('idea').value,language:'ar'});$('brief').style.display='block';$('brief').textContent=JSON.stringify(d,null,2)}catch(e){show('brief',e.message);$('brief').style.display='block'}};
 $('audit').onclick=async()=>{try{const d=await api('/v1/audit');$('events').textContent=JSON.stringify(d.events,null,2)}catch(e){show('events',e.message)}};
-</script></body></html>`;
+</script></body></html>\`;
