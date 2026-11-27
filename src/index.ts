@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireToken } from "./auth.js";
 import { store } from "./store.js";
+import { dashboardHtml } from "./dashboard.js";
 const app = Fastify({ logger: true });
 const armSchema = z.object({ id: z.string().min(2).max(64).regex(/^[a-z0-9-]+$/).optional(), name: z.string().min(2).max(100), baseUrl: z.string().url(), capabilities: z.array(z.string().min(1).max(60)).max(30).default([]) });
+app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(dashboardHtml));
 app.get("/health", async () => ({ ok: true, service: "octopus-core", version: "0.1.0" }));
 app.get("/v1/arms", { preHandler: requireToken }, async () => ({ arms: store.listArms() }));
 app.post("/v1/arms", { preHandler: requireToken }, async (request, reply) => {
