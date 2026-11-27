@@ -1,0 +1,43 @@
+export const dashboardHtml = String.raw`<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCTOPUS AI — Control Center</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#08111f;color:#eef4ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#17345b 0,transparent 35%),#08111f}
+main{max-width:1050px;margin:auto;padding:28px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px}.mark{width:52px;height:52px;border-radius:16px;background:#e8eef8;color:#10233f;display:grid;place-items:center;font-size:30px}
+h1{font-size:clamp(25px,5vw,38px);margin:0}.tag{color:#8eaccf;font-size:13px;letter-spacing:1.5px}
+.card{background:#101d30;border:1px solid #263b58;border-radius:18px;padding:20px;margin-top:18px}
+h2{font-size:19px;margin:0 0 14px}.muted{color:#a7bad2;font-size:14px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+input,textarea,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #38516f;background:#0a1627;color:#eef4ff;width:100%;margin:5px 0}
+textarea{min-height:105px;resize:vertical}button{background:#dce8f8;color:#10233f;font-weight:700;cursor:pointer;border:0}button.secondary{background:#1d3553;color:#eaf2ff;border:1px solid #456080}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:190px}
+pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:1px solid #263b58;padding:12px;border-radius:10px;color:#cfe0f5}
+.status{color:#92e6bb}.small{font-size:12px;color:#8da5c2}
+</style></head>
+<body><main>
+<header class="top"><div class="brand"><div class="mark">🐙</div><div><h1>OCTOPUS AI</h1><div class="tag">ONE BRAIN. UNLIMITED ARMS. REAL-WORLD RESULTS.</div></div></div><div class="small">مركز القيادة والتحكم — الإصدار الأولي</div></header>
+<section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز API الخاص بالخادم. يبقى الرمز في ذاكرة الصفحة الحالية فقط ولا يُحفظ في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="off" placeholder="OCTOPUS API Token"><button id="connect" style="width:auto">اتصال</button></div><div id="connection" class="muted">غير متصل</div></section>
+<section class="grid">
+<div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
+<div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
+</section>
+<section class="card"><h2>مصنع التطبيقات — OCTOPUS APP FACTORY</h2><p class="muted">حوّل الفكرة إلى موجز مواصفات أولي. توليد الكود والبناء والنشر التلقائي مراحل مستقبلية وتتطلب موافقات واضحة.</p><textarea id="idea" placeholder="اكتب فكرة التطبيق بالتفصيل..."></textarea><button id="makeBrief">إنشاء موجز الفكرة</button><pre id="brief" style="display:none"></pre></section>
+<section class="card"><h2>سجل النشاط</h2><button class="secondary" id="audit">عرض آخر الأحداث</button><div id="events" class="muted"></div></section>
+<p class="small">تنبيه أمني: لا تضع مفاتيح التطبيقات الأخرى هنا. هذه لوحة أولية، ولا تفعّل التوجيه الحي أو النشر الإنتاجي.</p>
+</main>
+<script>
+let apiToken='';
+const $=id=>document.getElementById(id);
+async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({error:'Invalid response'}));if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
+function show(id,value){$(id).textContent=value}
+$('connect').onclick=async()=>{apiToken=$('token').value.trim();if(!apiToken){show('connection','أدخل الرمز أولاً');return}try{await api('/v1/arms');show('connection','متصل بالنواة بنجاح ✓');await loadArms()}catch(e){apiToken='';show('connection','فشل الاتصال: '+e.message)}};
+async function loadArms(){const d=await api('/v1/arms');$('arms').replaceChildren();if(!d.arms.length){show('arms','لا توجد أذرع مسجلة بعد.');return}d.arms.forEach(a=>{const el=document.createElement('div');el.className='item';el.textContent=a.name+' — '+a.status+'\n'+a.baseUrl+'\n'+(a.capabilities||[]).join(' • ');$('arms').append(el)})}
+$('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
+$('register').onclick=async()=>{try{const d=await api('/v1/arms','POST',{name:$('armName').value.trim(),baseUrl:$('armUrl').value.trim(),capabilities:$('armCaps').value.split(',').map(x=>x.trim()).filter(Boolean)});show('registerResult','تم إرسال التسجيل: '+d.arm.id+' — الحالة: '+d.arm.status);await loadArms()}catch(e){show('registerResult',e.message)}};
+$('makeBrief').onclick=async()=>{try{const d=await api('/v1/app-factory/brief','POST',{idea:$('idea').value,language:'ar'});$('brief').style.display='block';$('brief').textContent=JSON.stringify(d,null,2)}catch(e){show('brief',e.message);$('brief').style.display='block'}};
+$('audit').onclick=async()=>{try{const d=await api('/v1/audit');$('events').textContent=JSON.stringify(d.events,null,2)}catch(e){show('events',e.message)}};
+</script></body></html>`;
