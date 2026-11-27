@@ -39,3 +39,16 @@
 - مصنع التطبيقات ينتج موجز مواصفات فقط؛ لا يولد كوداً ولا ينشر تطبيقات تلقائياً.
 - لا تضع مفاتيح ChatMALIK أو OMNIVEX أو غيرها داخل هذا المشروع. الربط المستقبلي سيكون عبر أسرار مستقلة وواجهات خادمية.
 - الموافقات البشرية مطلوبة قبل النشر الإنتاجي أو أي خدمة مدفوعة أو عملية حساسة.
+
+## النشر من GitHub Actions دون تشغيل أوامر على الهاتف
+
+بعد إنشاء قاعدة D1 وتحديث database_id في wrangler.toml:
+
+1. أنشئ Cloudflare API Token بصلاحيات تحرير Workers Scripts وD1.
+2. من إعدادات مستودع GitHub افتح Settings ثم Secrets and variables ثم Actions، وأضف الأسرار التالية:
+   - CLOUDFLARE_API_TOKEN: رمز Cloudflare API.
+   - CLOUDFLARE_ACCOUNT_ID: معرّف حساب Cloudflare.
+   - OCTOPUS_API_TOKEN: رمز طويل وعشوائي تختاره وتحفظه لاستخدام لوحة التحكم.
+3. افتح تبويب Actions في المستودع، واختر Deploy OCTOPUS to Cloudflare، ثم Run workflow.
+
+سيرفع سير العمل سر API إلى Worker، ويطبق ترحيلات قاعدة D1، ثم ينشر التطبيق. لا تضع أيّاً من هذه القيم في ملفات المستودع أو في الرسائل العامة.
