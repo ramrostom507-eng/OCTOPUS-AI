@@ -1,0 +1,9 @@
+name = "octopus-ai-core"
+main = "worker/index.ts"
+compatibility_date = "2026-11-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "octopus-core-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
