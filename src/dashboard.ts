@@ -20,7 +20,7 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 </style></head>
 <body><main>
 <header class="top"><div class="brand"><div class="mark">🐙</div><div><h1>OCTOPUS AI</h1><div class="tag">ONE BRAIN. UNLIMITED ARMS. REAL-WORLD RESULTS.</div></div></div><div class="small">مركز القيادة والتحكم — الإصدار الأولي</div></header>
-<section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز API الخاص بالخادم. يبقى الرمز في ذاكرة الصفحة الحالية فقط ولا يُحفظ في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="off" placeholder="OCTOPUS API Token"><button id="connect" style="width:auto">اتصال</button></div><div id="connection" class="muted">غير متصل — أدخل الرمز واضغط اتصال قبل استخدام الأذرع.</div></section>
+<section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز المدير أول مرة فقط. سننشئ جلسة آمنة على هذا الجهاز لمدة 30 يوماً دون حفظ الرمز في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="current-password" placeholder="رمز المدير (للدخول الأول فقط)"><button id="connect" style="width:auto">دخول المدير</button><button id="logout" class="secondary" style="width:auto">تسجيل الخروج</button></div><div id="connection" class="muted">جارٍ التحقق من جلسة المدير...</div></section>
 <section class="card"><h2>حالة تكامل المشاريع</h2><p class="muted">تميّز بين المسارات المنفذة برمجياً والاتصال الخارجي الذي لم يجتز اختباراً حياً بعد.</p><button class="secondary" id="integrationRefresh">فحص التكاملات</button><div id="integrations" class="muted">اضغط فحص التكاملات بعد الاتصال.</div></section>\n<section class="grid">
 <div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
 <div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
@@ -33,8 +33,9 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 let apiToken='';
 const $=id=>document.getElementById(id);
 async function api(path,method='GET',body){
- if(!apiToken)throw new Error('يلزم إدخال رمز OCTOPUS API في قسم الاتصال الآمن ثم الضغط على اتصال.');
- const r=await fetch(path,{method,headers:{'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const headers={'Content-Type':'application/json'};
+ if(apiToken)headers.Authorization='Bearer '+apiToken;
+ const r=await fetch(path,{method,headers,credentials:'same-origin',body:body?JSON.stringify(body):undefined});
  const data=await r.json().catch(()=>({error:'Invalid response'}));
  if(r.status===401)throw new Error('الرمز غير صحيح أو لا يطابق الرمز المضبوط في Cloudflare.');
  if(r.status===503)throw new Error('رمز الخادم غير مضبوط في Cloudflare. تحقق من السر OCTOPUS_API_TOKEN.');
@@ -44,11 +45,25 @@ async function api(path,method='GET',body){
 function show(id,value){$(id).textContent=value}
 $('connect').onclick=async()=>{
  apiToken=$('token').value.trim();
- if(!apiToken){show('connection','أدخل الرمز أولاً ثم اضغط اتصال.');return}
- show('connection','جارٍ التحقق من الرمز...');
- try{await api('/v1/arms');show('connection','متصل بالنواة بنجاح ✓');await loadArms()}
- catch(e){apiToken='';show('connection','فشل الاتصال: '+e.message)}
+ if(!apiToken){show('connection','أدخل رمز المدير للدخول الأول فقط.');return}
+ show('connection','جارٍ إنشاء جلسة المدير الآمنة...');
+ try{
+   const r=await fetch('/auth/session',{method:'POST',credentials:'same-origin',headers:{Authorization:'Bearer '+apiToken}});
+   const data=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(data.error||('HTTP '+r.status));
+   apiToken='';$('token').value='';
+   show('connection','تم تسجيل دخول المدير. ستبقى الجلسة محفوظة على هذا الجهاز لمدة 30 يوماً ✓');
+   await loadArms();
+ }catch(e){apiToken='';show('connection','فشل الدخول: '+e.message)}
 };
+$('logout').onclick=async()=>{
+ try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'});show('connection','تم تسجيل الخروج من هذا الجهاز.')}
+ catch(e){show('connection','تعذر تسجيل الخروج: '+e.message)}
+};
+(async()=>{
+ try{await api('/v1/arms');show('connection','مرحباً بعودتك، جلسة المدير ما زالت فعالة ✓');await loadArms()}
+ catch(e){show('connection','غير مسجل الدخول — أدخل رمز المدير لأول مرة.')}
+})();
 async function loadArms(){const d=await api('/v1/arms');$('arms').replaceChildren();if(!d.arms.length){show('arms','لا توجد أذرع مسجلة بعد.');return}d.arms.forEach(a=>{const el=document.createElement('div');el.className='item';el.textContent=a.name+' — '+a.status+'\n'+a.baseUrl+'\n'+(a.capabilities||[]).join(' • ');$('arms').append(el)})}
 async function loadIntegrations(){const d=await api('/v1/integrations');const root=$('integrations');root.replaceChildren();const summary=document.createElement('div');summary.className='item';summary.textContent='الحالة: '+d.status+'\nمسارات البوابة المنفذة: '+(d.gatewayRoutesImplemented?'نعم':'لا')+'\nالاتصال الحي المثبت: '+(d.liveRoutingVerified?'نعم':'لم يتم التحقق بعد')+'\nالمشاريع التي اجتازت اختباراً حياً: '+(d.activeIntegrations||[]).join('، ')+'\nمسارات منفذة بانتظار اختبار الخدمة: '+(d.unverifiedIntegrations||[]).join('، ');root.append(summary);(d.integrations||[]).forEach(x=>{const el=document.createElement('div');el.className='item';el.textContent=x.name+' — '+(x.state==='gateway_implemented_unverified'?'مسار بوابة منفذ — الاتصال بالخدمة غير مثبت بعد':'بانتظار تنفيذ محول آمن');root.append(el)})}
 $('integrationRefresh').onclick=()=>loadIntegrations().catch(e=>show('integrations',e.message));
