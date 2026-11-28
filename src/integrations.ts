@@ -51,10 +51,11 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase database + Edge Function",
     discoveredInterfaces: ["maksa-ai", "requests", "suppliers", "media_posts"],
     proposedCapabilities: ["trade.assistant", "trade.listings.read", "trade.suppliers.read"],
-    state: "adapter_required",
+    state: "gateway_live",
     notes: [
-      "The frontend invokes maksa-ai; its deployed function source was not present in the inspected repository paths.",
-      "Public listing reads must respect approved status and existing row-level security."
+      "Live OCTOPUS gateway route: POST /v1/integrations/maksa-arab/execute forwards to the authenticated maksa-ai Edge Function.",
+      "The gateway forwards the short-lived MAKSA ARAB user access token; it does not store refresh tokens.",
+      "Listing, supplier, media, and administrative data operations remain outside this AI-only route and retain existing row-level security."
     ]
   },
   {
