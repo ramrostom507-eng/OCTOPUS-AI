@@ -25,7 +25,7 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     proposedCapabilities: ["assistant.chat", "account.session-status"],
     state: "gateway_implemented_unverified",
     notes: [
-      "Live OCTOPUS gateway route: POST /v1/integrations/chatmalik/execute.",
+      "OCTOPUS gateway route implemented but upstream connectivity not yet verified: POST /v1/integrations/chatmalik/execute.",
       "The gateway forwards the short-lived ChatMALIK user access token; it does not store refresh tokens.",
       "ChatMALIK keeps a direct Supabase Edge Function fallback if the OCTOPUS gateway is unavailable."
     ]
@@ -37,9 +37,9 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase Auth + Edge Functions",
     discoveredInterfaces: ["omnivex-ai", "omnivex-admin"],
     proposedCapabilities: ["business.analysis", "business.dashboard"],
-    state: "gateway_live",
+    state: "gateway_implemented_unverified",
     notes: [
-      "Live OCTOPUS gateway route: POST /v1/integrations/omnivex/execute forwards to the authenticated omnivex-ai Edge Function.",
+      "OCTOPUS gateway route implemented but upstream connectivity not yet verified: POST /v1/integrations/omnivex/execute forwards to the authenticated omnivex-ai Edge Function.",
       "The gateway forwards the short-lived OMNIVEX user access token; it does not store refresh tokens.",
       "Administrative actions remain unavailable to OCTOPUS and are not exposed by this AI-only route."
     ]
@@ -51,9 +51,9 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase database + Edge Function",
     discoveredInterfaces: ["maksa-ai", "requests", "suppliers", "media_posts"],
     proposedCapabilities: ["trade.assistant", "trade.listings.read", "trade.suppliers.read"],
-    state: "gateway_live",
+    state: "gateway_implemented_unverified",
     notes: [
-      "Live OCTOPUS gateway route: POST /v1/integrations/maksa-arab/execute forwards to the authenticated maksa-ai Edge Function.",
+      "OCTOPUS gateway route implemented but upstream connectivity not yet verified: POST /v1/integrations/maksa-arab/execute forwards to the authenticated maksa-ai Edge Function.",
       "The gateway forwards the short-lived MAKSA ARAB user access token; it does not store refresh tokens.",
       "Listing, supplier, media, and administrative data operations remain outside this AI-only route and retain existing row-level security."
     ]
@@ -65,9 +65,9 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase database",
     discoveredInterfaces: ["products", "seller_profiles", "orders", "order_items", "seller_payouts", "site_analytics_events"],
     proposedCapabilities: ["market.catalog.read", "market.analytics.read"],
-    state: "gateway_live",
+    state: "gateway_implemented_unverified",
     notes: [
-      "Live read-only catalog route: GET /v1/integrations/wow-market/catalog returns approved products only.",
+      "Read-only catalog route implemented but upstream connectivity not yet verified: GET /v1/integrations/wow-market/catalog returns approved products only.",
       "The route exposes a fixed public product projection and never reads orders, payouts, seller-private data, or payment records.",
       "Publishing, ordering, commissions, payouts, and payment mutations remain excluded."
     ]
@@ -79,9 +79,9 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase database + Storage",
     discoveredInterfaces: ["listings", "listing_media", "listing_3d_media", "listing_likes", "listing_comments"],
     proposedCapabilities: ["real-estate.listings.read"],
-    state: "gateway_live",
+    state: "gateway_implemented_unverified",
     notes: [
-      "Live read-only route: GET /v1/integrations/syria-real-estate/listings returns approved listings and their media metadata.",
+      "Read-only route implemented but upstream connectivity not yet verified: GET /v1/integrations/syria-real-estate/listings returns approved listings and their media metadata.",
       "The route uses the public Supabase key and fixed approved-status filtering; it does not expose pending listings or administrative operations.",
       "Media signing, comments, likes, publishing, and account actions remain handled by the independent SYRIA REAL ESTATE app."
     ]
