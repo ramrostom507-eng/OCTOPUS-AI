@@ -262,7 +262,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
       const url = new URL(String(input));
       expect(url.pathname).toBe("/rest/v1/listings");
       expect(url.searchParams.get("status")).toBe("eq.approved");
-      expect(url.searchParams.get("select")).toBe("*,listing_media(id,media_type,storage_path,sort_order)");
+      expect(url.searchParams.get("select")).toBe("*,listing_media(id,media_type,storage_path,alt_text,sort_order)");
       expect(url.searchParams.get("limit")).toBe("200");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_f0mnZcJCJFGQaASQx-Q4yw_5z-hSVWL");
       return new Response(JSON.stringify([{ id: "listing-1", title: "شقة معتمدة", status: "approved" }]), {
