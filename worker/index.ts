@@ -24,6 +24,28 @@ type Arm = {
   createdAt: string;
 };
 
+const CHATMALIK_FUNCTION_URL = "https://qitjxsofexftxrrkdvom.supabase.co/functions/v1/chatmalik-chat";
+// This is the project's public Supabase publishable key, not a service-role secret.
+const CHATMALIK_PUBLISHABLE_KEY = "sb_publishable_QP4lSFt3-eSpMTTcOhReMw_2AMZn8U8";
+const CHATMALIK_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "https://chatmalik.pages.dev",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+const CHATMALIK_EXECUTE_PATH = "/v1/integrations/chatmalik/execute";
+
+function chatmalikCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    "vary": "Origin",
+  };
+}
+
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 // Best-effort per-isolate guard. Use a Cloudflare Rate Limiting binding for
@@ -88,6 +110,81 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (rateLimited(request)) {
     return json({ error: "Too many requests. Try again in one minute." }, 429, { "retry-after": "60" });
   }
+  if (url.pathname === CHATMALIK_EXECUTE_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !CHATMALIK_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = chatmalikCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+
+    const delegatedAuthorization = request.headers.get("authorization") ?? "";
+    if (!delegatedAuthorization.startsWith("Bearer ") ||
+        delegatedAuthorization.length <= 20 || delegatedAuthorization.length > 8192) {
+      return json({ error: "A valid ChatMALIK user session is required" }, 401, cors);
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (declaredLength > 1_000_000) return json({ error: "Request body is too large" }, 413, cors);
+
+    let rawBody = "";
+    let body: any;
+    try {
+      rawBody = await request.text();
+      if (rawBody.length > 1_000_000) return json({ error: "Request body is too large" }, 413, cors);
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "Invalid JSON body" }, 400, cors);
+    }
+
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof body.conversation_id !== "string" || !uuidPattern.test(body.conversation_id) ||
+        (body.reply_language !== undefined &&
+          (typeof body.reply_language !== "string" || body.reply_language.length > 8)) ||
+        (body.attachments !== undefined &&
+          (!Array.isArray(body.attachments) || body.attachments.length > 8)) ||
+        (body.preferences !== undefined &&
+          (!body.preferences || typeof body.preferences !== "object" || Array.isArray(body.preferences)))) {
+      return json({ error: "Invalid ChatMALIK request payload" }, 400, cors);
+    }
+
+    try {
+      const upstream = await fetch(CHATMALIK_FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          "authorization": delegatedAuthorization,
+          "apikey": CHATMALIK_PUBLISHABLE_KEY,
+          "content-type": "application/json",
+        },
+        body: rawBody,
+        redirect: "error",
+        signal: AbortSignal.timeout(60_000),
+      });
+      const responseBody = await upstream.text();
+      try {
+        await env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "chatmalik.request_forwarded", "http:" + upstream.status, new Date().toISOString()).run();
+      } catch (auditError) {
+        console.warn("ChatMALIK request audit write failed", auditError);
+      }
+      return new Response(responseBody, {
+        status: upstream.status,
+        headers: {
+          ...cors,
+          "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-octopus-arm": "chatmalik",
+        },
+      });
+    } catch (error) {
+      console.error("ChatMALIK upstream request failed", error);
+      return json({ error: "ChatMALIK is temporarily unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
+
   if (!(await authorized(request, env))) {
     return json(
       { error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" },
