@@ -88,6 +88,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _displayName = TextEditingController();
+  final _username = TextEditingController();
   bool _register = false;
   bool _busy = false;
   String? _error;
@@ -108,6 +109,7 @@ class _AuthScreenState extends State<AuthScreen> {
           email: _email.text,
           password: _password.text,
           displayName: _displayName.text.isEmpty ? _email.text.split('@').first : _displayName.text,
+          username: _username.text,
           locale: widget.locale.languageCode,
         );
         if (mounted && response.session == null) {
@@ -130,7 +132,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   @override
-  void dispose() { _email.dispose(); _password.dispose(); _displayName.dispose(); super.dispose(); }
+  void dispose() { _email.dispose(); _password.dispose(); _displayName.dispose(); _username.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +155,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 28),
                 if (_register) ...[
+                  TextField(controller: _username, decoration: InputDecoration(labelText: t('اسم المستخدم (3-32 حرفاً)', 'Username (3-32 characters)', 'Nom d’utilisateur (3-32 caractères)'), prefixText: '@')),
+                  const SizedBox(height: 12),
                   TextField(controller: _displayName, decoration: InputDecoration(labelText: t('الاسم الظاهر', 'Display name', 'Nom affiché'))),
                   const SizedBox(height: 12),
                 ],
