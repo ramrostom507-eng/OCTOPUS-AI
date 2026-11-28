@@ -292,19 +292,21 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const response = await worker.fetch(request("/v1/integrations", { headers: auth }, "198.51.100.21"), runtime);
     expect(response.status).toBe(200);
     const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
-    expect(data.status).toBe("partial_live");
-    expect(data.liveRoutingEnabled).toBe(true);
-    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"]);
+    expect(data.status).toBe("gateway_routes_implemented_unverified");
+    expect(data.liveRoutingEnabled).toBe(false);
+    expect(data.gatewayRoutesImplemented).toBe(true);
+    expect(data.liveRoutingVerified).toBe(false);
+    expect(data.activeIntegrations).toEqual([]);
+    expect(data.unverifiedIntegrations).toEqual([
+      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
+    ]);
     expect(data.pendingIntegrations).toEqual([]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");
-    expect(data.integrations.find((arm) => arm.id === "omnivex")?.state).toBe("gateway_live");
-    expect(data.integrations.find((arm) => arm.id === "maksa-arab")?.state).toBe("gateway_live");
-    expect(data.integrations.find((arm) => arm.id === "wow-market")?.state).toBe("gateway_live");
-    expect(data.integrations.find((arm) => arm.id === "syria-real-estate")?.state).toBe("gateway_live");
-    expect(data.integrations.every((arm) => arm.state === "gateway_live")).toBe(true);
+    expect(data.integrations.every((arm) =>
+      arm.state === "gateway_implemented_unverified"
+    )).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
