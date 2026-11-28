@@ -51,6 +51,26 @@ const MAKSA_ALLOWED_ORIGINS = new Set([
   "http://localhost",
 ]);
 const MAKSA_EXECUTE_PATH = "/v1/integrations/maksa-arab/execute";
+const WOW_MARKET_REST_URL = "https://nxjrfphelxtwxembxuel.supabase.co/rest/v1/products";
+const WOW_MARKET_PUBLISHABLE_KEY = "sb_publishable_U1aejuWQ9ekHWxax0LRp8g_93U6nMxw";
+const WOW_MARKET_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+const WOW_MARKET_CATALOG_PATH = "/v1/integrations/wow-market/catalog";
+
+function wowMarketCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
 
 function maksaCors(origin: string | null): Record<string, string> {
   if (!origin) return { vary: "Origin" };
@@ -357,6 +377,54 @@ async function handle(request: Request, env: Env): Promise<Response> {
     } catch (error) {
       console.error("MAKSA ARAB upstream request failed", error);
       return json({ error: "MAKSA ARAB is temporarily unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
+
+
+  if (url.pathname === WOW_MARKET_CATALOG_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !WOW_MARKET_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = wowMarketCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+    try {
+      const catalogUrl = new URL(WOW_MARKET_REST_URL);
+      catalogUrl.searchParams.set("select", "id,title,category,description,price,image_url,created_at");
+      catalogUrl.searchParams.set("status", "eq.approved");
+      catalogUrl.searchParams.set("order", "created_at.desc");
+      catalogUrl.searchParams.set("limit", "100");
+      const upstream = await fetch(catalogUrl, {
+        method: "GET",
+        headers: {
+          apikey: WOW_MARKET_PUBLISHABLE_KEY,
+          authorization: "Bearer " + WOW_MARKET_PUBLISHABLE_KEY,
+          accept: "application/json",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(20_000),
+      });
+      const responseBody = await upstream.text();
+      try {
+        await env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "wow_market.catalog_read", "http:" + upstream.status, new Date().toISOString()).run();
+      } catch (auditError) {
+        console.warn("WOW MARKET catalog audit write failed", auditError);
+      }
+      return new Response(responseBody, {
+        status: upstream.status,
+        headers: {
+          ...cors,
+          "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-octopus-arm": "wow-market",
+        },
+      });
+    } catch (error) {
+      console.error("WOW MARKET catalog request failed", error);
+      return json({ error: "WOW MARKET catalog is temporarily unavailable through OCTOPUS" }, 502, cors);
     }
   }
 
