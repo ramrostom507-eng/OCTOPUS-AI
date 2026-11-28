@@ -80,6 +80,33 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect((runtime.DB as FakeD1).events).toHaveLength(1);
   });
 
+  it("exposes the five-arm inventory only to authenticated callers", async () => {
+    const runtime = env();
+    const denied = await worker.fetch(request("/v1/integrations"), runtime);
+    expect(denied.status).toBe(401);
+
+    const response = await worker.fetch(request("/v1/integrations", { headers: auth }, "198.51.100.21"), runtime);
+    expect(response.status).toBe(200);
+    const data = await response.json() as { status: string; liveRoutingEnabled: boolean; integrations: Array<{ id: string; state: string }> };
+    expect(data.status).toBe("blueprint_only");
+    expect(data.liveRoutingEnabled).toBe(false);
+    expect(data.integrations.map((arm) => arm.id)).toEqual([
+      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
+    ]);
+    expect(data.integrations.every((arm) => arm.state === "adapter_required")).toBe(true);
+  });
+
+  it("serves the shared adapter contract without enabling live execution", async () => {
+    const response = await worker.fetch(request("/v1/integrations/contract", { headers: auth }, "198.51.100.22"), env());
+    expect(response.status).toBe(200);
+    const contract = await response.json() as { version: string; endpoints: Record<string, unknown>; rules: string[] };
+    expect(contract.version).toBe("1.0");
+    expect(contract.endpoints).toHaveProperty("health");
+    expect(contract.endpoints).toHaveProperty("manifest");
+    expect(contract.endpoints).toHaveProperty("execute");
+    expect(contract.rules.some((rule) => rule.includes("human approval"))).toBe(true);
+  });
+
   it("returns 429 after the per-isolate request threshold", async () => {
     const runtime = env();
     let response: Response | undefined;
