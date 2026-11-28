@@ -1,5 +1,6 @@
 import { dashboardHtml } from "../src/dashboard";
 import { createArmId } from "../src/arm-id";
+import { integrationBlueprints, armAdapterContract } from "../src/integrations";
 
 interface D1Result<T = unknown> { results?: T[]; }
 interface D1Statement {
@@ -92,6 +93,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
       { error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" },
       env.OCTOPUS_API_TOKEN ? 401 : 503,
     );
+  }
+
+  if (request.method === "GET" && url.pathname === "/v1/integrations") {
+    return json({
+      status: "blueprint_only",
+      liveRoutingEnabled: false,
+      integrations: integrationBlueprints,
+    });
+  }
+
+  if (request.method === "GET" && url.pathname === "/v1/integrations/contract") {
+    return json(armAdapterContract);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/arms") {

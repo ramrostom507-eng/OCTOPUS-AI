@@ -31,6 +31,12 @@ The Arabic control dashboard is served at `/`. Enter the server-side API token w
 - Arm registration accepts HTTPS URLs only and rejects URL credentials.
 - Arabic arm names are transliterated into safe ASCII IDs. If a name cannot be transliterated, a unique fallback ID is generated.
 
+## Five-arm integration foundation
+
+The authenticated `GET /v1/integrations` endpoint exposes the discovered project inventory and proposed scopes. `GET /v1/integrations/contract` returns the shared adapter contract. These are blueprint endpoints only: they do not call remote projects, and live routing remains disabled until each adapter is deployed and health-checked.
+
+See [docs/FIVE-ARM-INTEGRATION.md](docs/FIVE-ARM-INTEGRATION.md). Initial integration is read-only and user-authorized. Payments, payouts, publishing, destructive operations, and admin mutations require separate approval and are not enabled.
+
 ## Run locally
 1. Install Node.js 20+.
 2. Copy `.env.example` to `.env` and set a long random `OCTOPUS_API_TOKEN`.
