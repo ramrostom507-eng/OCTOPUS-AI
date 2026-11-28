@@ -4,20 +4,13 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'one@example.invalid', '', now()),
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'two@example.invalid', '', now()),
   ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'three@example.invalid', '', now())
-on conflict (id) do nothing;
-
-insert into public.profiles (id, username, display_name)
-values
-  ('10000000-0000-4000-8000-000000000001', 'user_one', 'User One'),
-  ('10000000-0000-4000-8000-000000000002', 'user_two', 'User Two'),
-  ('10000000-0000-4000-8000-000000000003', 'user_three', 'User Three')
 on conflict (id) do nothing;
 
 insert into public.conversations (id, user_low, user_high)
@@ -39,6 +32,13 @@ values
    '40000000-0000-4000-8000-000000000001',
    'test-v1', 'Y2lwaGVydGV4dA==')
 on conflict (id) do nothing;
+
+select is(
+  (select count(*)::integer from public.profiles
+   where id = '10000000-0000-4000-8000-000000000001'),
+  1,
+  'a profile is created automatically when an auth user signs up'
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
