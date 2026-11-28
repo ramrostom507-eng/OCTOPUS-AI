@@ -504,12 +504,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (request.method === "GET" && url.pathname === "/v1/integrations") {
-    const activeIntegrations = integrationBlueprints.filter((item) => item.state === "gateway_live").map((item) => item.id);
-    const pendingIntegrations = integrationBlueprints.filter((item) => item.state !== "gateway_live").map((item) => item.id);
+    const activeIntegrations: string[] = [];
+    const unverifiedIntegrations = integrationBlueprints
+      .filter((item) => item.state === "gateway_implemented_unverified")
+      .map((item) => item.id);
+    const pendingIntegrations = integrationBlueprints
+      .filter((item) => item.state !== "gateway_implemented_unverified")
+      .map((item) => item.id);
     return json({
-      status: activeIntegrations.length ? "partial_live" : "blueprint_only",
-      liveRoutingEnabled: activeIntegrations.length > 0,
+      status: unverifiedIntegrations.length ? "gateway_routes_implemented_unverified" : "blueprint_only",
+      gatewayRoutesImplemented: unverifiedIntegrations.length > 0,
+      liveRoutingEnabled: false,
+      liveRoutingVerified: false,
       activeIntegrations,
+      unverifiedIntegrations,
       pendingIntegrations,
       integrations: integrationBlueprints,
     });
