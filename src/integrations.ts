@@ -1,4 +1,4 @@
-export type IntegrationState = "adapter_required" | "contract_defined";
+export type IntegrationState = "adapter_required" | "contract_defined" | "gateway_live";
 
 export interface IntegrationBlueprint {
   id: string;
@@ -23,11 +23,11 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase Auth + Edge Function",
     discoveredInterfaces: ["chatmalik-chat"],
     proposedCapabilities: ["assistant.chat", "account.session-status"],
-    state: "adapter_required",
+    state: "gateway_live",
     notes: [
-      "The chat function is user-session protected.",
-      "OCTOPUS must not impersonate users or store user refresh tokens.",
-      "An adapter must forward a short-lived user access token with explicit consent."
+      "Live OCTOPUS gateway route: POST /v1/integrations/chatmalik/execute.",
+      "The gateway forwards the short-lived ChatMALIK user access token; it does not store refresh tokens.",
+      "ChatMALIK keeps a direct Supabase Edge Function fallback if the OCTOPUS gateway is unavailable."
     ]
   },
   {
