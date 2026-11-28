@@ -37,10 +37,11 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase Auth + Edge Functions",
     discoveredInterfaces: ["omnivex-ai", "omnivex-admin"],
     proposedCapabilities: ["business.analysis", "business.dashboard"],
-    state: "adapter_required",
+    state: "gateway_live",
     notes: [
-      "AI and admin functions enforce user authentication/authorization.",
-      "Administrative actions remain unavailable to OCTOPUS without a scoped delegated permission."
+      "Live OCTOPUS gateway route: POST /v1/integrations/omnivex/execute forwards to the authenticated omnivex-ai Edge Function.",
+      "The gateway forwards the short-lived OMNIVEX user access token; it does not store refresh tokens.",
+      "Administrative actions remain unavailable to OCTOPUS and are not exposed by this AI-only route."
     ]
   },
   {
