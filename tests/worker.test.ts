@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../worker/index";
 
 class FakeStatement {
@@ -78,6 +78,72 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(data.arm.id).toMatch(/^[a-z0-9-]{2,64}$/);
     expect((runtime.DB as FakeD1).arms.size).toBe(1);
     expect((runtime.DB as FakeD1).events).toHaveLength(1);
+  });
+
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("forwards ChatMALIK requests using only the delegated user session", async () => {
+    const runtime = env();
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect((init?.headers as Record<string, string>).authorization).toBe("Bearer delegated-user-jwt");
+      expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_QP4lSFt3-eSpMTTcOhReMw_2AMZn8U8");
+      return new Response(JSON.stringify({ reply: "مرحباً" }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer delegated-user-jwt",
+        origin: "https://ramrostom507-eng.github.io",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000", reply_language: "ar", attachments: [] }),
+    }, "198.51.100.31"), runtime);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-octopus-arm")).toBe("chatmalik");
+    expect(response.headers.get("access-control-allow-origin")).toBe("https://ramrostom507-eng.github.io");
+    expect(await response.json()).toEqual({ reply: "مرحباً" });
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
+      action: "chatmalik.request_forwarded",
+      subject: "http:200",
+    });
+  });
+
+  it("rejects ChatMALIK gateway calls without a delegated user token", async () => {
+    const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
+      method: "POST",
+      headers: { origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
+      body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000" }),
+    }, "198.51.100.32"), env());
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects unapproved browser origins on the ChatMALIK gateway", async () => {
+    const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer delegated-user-jwt",
+        origin: "https://evil.example",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000" }),
+    }, "198.51.100.33"), env());
+    expect(response.status).toBe(403);
+  });
+
+  it("answers ChatMALIK CORS preflight for approved app origins", async () => {
+    const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
+      method: "OPTIONS",
+      headers: { origin: "https://ramrostom507-eng.github.io" },
+    }, "198.51.100.34"), env());
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
   });
 
   it("exposes the five-arm inventory only to authenticated callers", async () => {
