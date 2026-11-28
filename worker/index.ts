@@ -59,6 +59,26 @@ const WOW_MARKET_ALLOWED_ORIGINS = new Set([
   "http://localhost",
 ]);
 const WOW_MARKET_CATALOG_PATH = "/v1/integrations/wow-market/catalog";
+const SYRIA_REAL_ESTATE_REST_URL = "https://pqacxzqgwlejpaaavhme.supabase.co/rest/v1/listings";
+const SYRIA_REAL_ESTATE_PUBLISHABLE_KEY = "sb_publishable_f0mnZcJCJFGQaASQx-Q4yw_5z-hSVWL";
+const SYRIA_REAL_ESTATE_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+const SYRIA_REAL_ESTATE_LISTINGS_PATH = "/v1/integrations/syria-real-estate/listings";
+
+function syriaRealEstateCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
 
 function wowMarketCors(origin: string | null): Record<string, string> {
   if (!origin) return { vary: "Origin" };
@@ -425,6 +445,54 @@ async function handle(request: Request, env: Env): Promise<Response> {
     } catch (error) {
       console.error("WOW MARKET catalog request failed", error);
       return json({ error: "WOW MARKET catalog is temporarily unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
+
+
+  if (url.pathname === SYRIA_REAL_ESTATE_LISTINGS_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !SYRIA_REAL_ESTATE_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = syriaRealEstateCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+    try {
+      const listingsUrl = new URL(SYRIA_REAL_ESTATE_REST_URL);
+      listingsUrl.searchParams.set("select", "*,listing_media(id,media_type,storage_path,sort_order)");
+      listingsUrl.searchParams.set("status", "eq.approved");
+      listingsUrl.searchParams.set("order", "created_at.desc");
+      listingsUrl.searchParams.set("limit", "200");
+      const upstream = await fetch(listingsUrl, {
+        method: "GET",
+        headers: {
+          apikey: SYRIA_REAL_ESTATE_PUBLISHABLE_KEY,
+          authorization: "Bearer " + SYRIA_REAL_ESTATE_PUBLISHABLE_KEY,
+          accept: "application/json",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(20_000),
+      });
+      const responseBody = await upstream.text();
+      try {
+        await env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "syria_real_estate.approved_listings_read", "http:" + upstream.status, new Date().toISOString()).run();
+      } catch (auditError) {
+        console.warn("SYRIA REAL ESTATE listings audit write failed", auditError);
+      }
+      return new Response(responseBody, {
+        status: upstream.status,
+        headers: {
+          ...cors,
+          "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-octopus-arm": "syria-real-estate",
+        },
+      });
+    } catch (error) {
+      console.error("SYRIA REAL ESTATE listings request failed", error);
+      return json({ error: "SYRIA REAL ESTATE listings are temporarily unavailable through OCTOPUS" }, 502, cors);
     }
   }
 
