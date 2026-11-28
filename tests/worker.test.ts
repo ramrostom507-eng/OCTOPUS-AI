@@ -229,6 +229,33 @@ describe("OCTOPUS Cloudflare Worker", () => {
     });
   });
 
+  it("serves only approved WOW MARKET catalog fields through the public gateway", async () => {
+    const runtime = env();
+    const upstreamFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get("status")).toBe("eq.approved");
+      expect(url.searchParams.get("select")).toBe("id,title,category,description,price,image_url,created_at");
+      expect(url.searchParams.get("limit")).toBe("100");
+      expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_U1aejuWQ9ekHWxax0LRp8g_93U6nMxw");
+      return new Response(JSON.stringify([{ id: "p1", title: "منتج معتمد", status: "approved" }]), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/wow-market/catalog", {
+      method: "GET",
+      headers: { origin: "https://ramrostom507-eng.github.io" },
+    }, "198.51.100.39"), runtime);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-octopus-arm")).toBe("wow-market");
+    expect(await response.json()).toMatchObject([{ id: "p1", title: "منتج معتمد" }]);
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
+      action: "wow_market.catalog_read",
+      subject: "http:200",
+    });
+  });
+
   it("exposes the five-arm inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
@@ -239,15 +266,16 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
     expect(data.status).toBe("partial_live");
     expect(data.liveRoutingEnabled).toBe(true);
-    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab"]);
-    expect(data.pendingIntegrations).toEqual(["wow-market", "syria-real-estate"]);
+    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab", "wow-market"]);
+    expect(data.pendingIntegrations).toEqual(["syria-real-estate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
     expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");
     expect(data.integrations.find((arm) => arm.id === "omnivex")?.state).toBe("gateway_live");
     expect(data.integrations.find((arm) => arm.id === "maksa-arab")?.state).toBe("gateway_live");
-    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex", "maksa-arab"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "wow-market")?.state).toBe("gateway_live");
+    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex", "maksa-arab", "wow-market"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
