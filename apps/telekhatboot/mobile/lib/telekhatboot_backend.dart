@@ -15,7 +15,7 @@ class TelekhatbootBackendConfig {
 
   static Future<bool> initialize() async {
     if (!isConfigured) return false;
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
     return true;
   }
 }
