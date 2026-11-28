@@ -44,6 +44,9 @@ Arabic (RTL), English, French. The architecture must allow additional locales wi
 - [Database RLS tests (pgTAP)](supabase/tests/database/rls_security.test.sql)
 - [Flutter mobile starter](../../apps/telekhatboot/mobile/README.md)
 
+## Supabase Data API exposure requirement
+Supabase changed the default exposure behavior: newly created public tables are no longer automatically exposed through the Data API, and the change is enforced across projects from 2026-10-30. Before a Flutter client can call these tables through PostgREST, explicitly expose the intended schema/tables in the project's Data API settings. Keep RLS enabled and grants least-privilege. Alternatively, route access through a server-side Edge Function. Do not expose service-role credentials in the mobile app.
+
 ## Verified delivery state
 - Flutter mobile starter UI exists with Arabic, English and French language switching.
 - Flutter analyzer and three widget tests passed in GitHub Actions run [46171820900](https://github.com/ramrostom507-eng/OCTOPUS-AI/actions/runs/46171820900).
