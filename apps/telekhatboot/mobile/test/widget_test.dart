@@ -1,3 +1,5 @@
+// The stable SDK currently deprecates the Material import; keep tests aligned with the app until the replacement stabilizes.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
