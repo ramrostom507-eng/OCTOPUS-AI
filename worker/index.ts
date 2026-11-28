@@ -210,7 +210,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           "content-type": "application/json",
         },
         body: JSON.stringify({ health_check: true }),
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(15_000),
       });
       const responseBody = await upstream.text();
@@ -289,7 +289,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           "content-type": "application/json",
         },
         body: rawBody,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(60_000),
       });
       upstreamStage = "read_response";
@@ -375,7 +375,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           "content-type": "application/json",
         },
         body: rawBody,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(60_000),
       });
       const responseBody = await upstream.text();
@@ -441,7 +441,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           "content-type": "application/json",
         },
         body: rawBody,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(60_000),
       });
       const responseBody = await upstream.text();
@@ -489,7 +489,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           authorization: "Bearer " + WOW_MARKET_PUBLISHABLE_KEY,
           accept: "application/json",
         },
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(20_000),
       });
       const responseBody = await upstream.text();
@@ -537,7 +537,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           authorization: "Bearer " + SYRIA_REAL_ESTATE_PUBLISHABLE_KEY,
           accept: "application/json",
         },
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(20_000),
       });
       const responseBody = await upstream.text();
