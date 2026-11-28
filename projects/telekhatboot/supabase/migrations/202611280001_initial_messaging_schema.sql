@@ -197,4 +197,18 @@ $$;
 revoke all on function public.create_direct_conversation(uuid) from public;
 grant execute on function public.create_direct_conversation(uuid) to authenticated;
 
+-- Explicit grants: do not rely on project-wide default privileges.
+revoke all on table public.profiles, public.conversations,
+  public.user_blocks, public.messages from anon, authenticated;
+
+grant select on table public.profiles to authenticated;
+grant update (username, display_name, preferred_locale, avatar_url)
+  on table public.profiles to authenticated;
+
+grant select on table public.conversations to authenticated;
+
+grant select, insert, delete on table public.user_blocks to authenticated;
+
+grant select, insert on table public.messages to authenticated;
+
 commit;
