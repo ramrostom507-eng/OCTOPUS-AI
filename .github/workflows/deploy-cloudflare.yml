@@ -27,6 +27,23 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Validate deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OCTOPUS_API_TOKEN: ${{ secrets.OCTOPUS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]] || missing+=("CLOUDFLARE_API_TOKEN")
+          [[ -n "$CLOUDFLARE_ACCOUNT_ID" ]] || missing+=("CLOUDFLARE_ACCOUNT_ID")
+          [[ -n "$OCTOPUS_API_TOKEN" ]] || missing+=("OCTOPUS_API_TOKEN")
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Deployment blocked: missing GitHub Actions secrets: %s\\n' "${missing[*]}"
+            exit 1
+          fi
+          echo "Deployment secrets are configured."
+
       - name: Configure D1 and deploy Worker
         uses: cloudflare/wrangler-action@v3
         env:
