@@ -7,7 +7,7 @@ interface D1Statement {
   all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
   run(): Promise<unknown>;
 }
-interface D1Database { prepare(query: string): D1Statement; }
+interface D1Database { prepare(query: string): D1Statement; batch(statements: D1Statement[]): Promise<unknown[]>; }
 
 interface Env {
   DB: D1Database;
@@ -70,12 +70,6 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   let diff = 0;
   for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
   return diff === 0;
-}
-
-async function audit(env: Env, action: string, subject: string) {
-  await env.DB.prepare(
-    "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
-  ).bind(crypto.randomUUID(), action, subject, new Date().toISOString()).run();
 }
 
 async function handle(request: Request, env: Env): Promise<Response> {
@@ -143,10 +137,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
       createdAt: new Date().toISOString(),
     };
     try {
-      await env.DB.prepare(
-        "INSERT INTO arms (id, name, base_url, capabilities_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(arm.id, arm.name, arm.baseUrl, JSON.stringify(arm.capabilities), arm.status, arm.createdAt).run();
-      await audit(env, "arm.registered", arm.id);
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO arms (id, name, base_url, capabilities_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        ).bind(arm.id, arm.name, arm.baseUrl, JSON.stringify(arm.capabilities), arm.status, arm.createdAt),
+        env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "arm.registered", arm.id, new Date().toISOString()),
+      ]);
     } catch {
       return json({ error: "Arm could not be saved or audited. Check whether its ID is already registered." }, 409);
     }
