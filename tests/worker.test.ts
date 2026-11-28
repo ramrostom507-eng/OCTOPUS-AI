@@ -159,7 +159,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.integrations.every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");\n    expect(data.integrations.filter((arm) => arm.id !== "chatmalik").every((arm) => arm.state === "adapter_required")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
