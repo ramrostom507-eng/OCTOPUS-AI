@@ -459,7 +459,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
     try {
       const listingsUrl = new URL(SYRIA_REAL_ESTATE_REST_URL);
-      listingsUrl.searchParams.set("select", "*,listing_media(id,media_type,storage_path,sort_order)");
+      listingsUrl.searchParams.set("select", "*,listing_media(id,media_type,storage_path,alt_text,sort_order)");
       listingsUrl.searchParams.set("status", "eq.approved");
       listingsUrl.searchParams.set("order", "created_at.desc");
       listingsUrl.searchParams.set("limit", "200");
