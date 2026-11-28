@@ -153,13 +153,16 @@ describe("OCTOPUS Cloudflare Worker", () => {
 
     const response = await worker.fetch(request("/v1/integrations", { headers: auth }, "198.51.100.21"), runtime);
     expect(response.status).toBe(200);
-    const data = await response.json() as { status: string; liveRoutingEnabled: boolean; integrations: Array<{ id: string; state: string }> };
-    expect(data.status).toBe("blueprint_only");
-    expect(data.liveRoutingEnabled).toBe(false);
+    const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
+    expect(data.status).toBe("partial_live");
+    expect(data.liveRoutingEnabled).toBe(true);
+    expect(data.activeIntegrations).toEqual(["chatmalik"]);
+    expect(data.pendingIntegrations).toEqual(["omnivex", "maksa-arab", "wow-market", "syria-real-estate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");\n    expect(data.integrations.filter((arm) => arm.id !== "chatmalik").every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");
+    expect(data.integrations.filter((arm) => arm.id !== "chatmalik").every((arm) => arm.state === "adapter_required")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
