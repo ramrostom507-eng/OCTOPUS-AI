@@ -12,15 +12,16 @@ Priority legend: P0 = required before MVP; P1 = next release; P2 = later.
 - [ ] Establish staging environment and secret management.
 
 ## P0 — Messaging MVP
-- [ ] Sign-up/sign-in/session lifecycle.
-- [ ] Usernames and profiles (schema draft exists; signup/profile flow pending).
-- [ ] Conversation creation and membership authorization (SQL draft exists; deployment and RLS tests pending).
-- [ ] Durable one-to-one messaging.
+- [x] Add Supabase Flutter client adapter for email sign-up/sign-in, profile lookup, direct conversation RPC, message stream, opaque-envelope submission, and block/unblock calls (integration code only; backend deployment pending).
+- [ ] Sign-up/sign-in/session lifecycle UI and account recovery.
+- [ ] Usernames and profiles UI (database trigger creates a provisional username; profile editing/search UX pending).
+- [ ] Conversation creation and membership authorization (SQL draft and client RPC adapter exist; deployment and RLS tests pending).
+- [ ] Durable one-to-one messaging UI and end-to-end live test.
 - [ ] Idempotent sends, retries, pagination and reconnect sync.
 - [ ] Delivery receipts and optional read receipts.
-- [ ] Block/report and basic rate limits.
+- [ ] Block/report UI and basic rate limits.
 - [ ] Push notification integration.
-- [ ] Arabic/English/French UI and RTL/LTR tests.
+- [x] Arabic/English/French UI and RTL/LTR widget tests.
 
 ## P1 — Differentiation
 - [ ] Translation preferences per user/conversation.
