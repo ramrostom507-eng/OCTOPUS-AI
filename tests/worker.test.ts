@@ -25,6 +25,19 @@ class FakeD1 {
   arms = new Map<string, Record<string, unknown>>();
   events: Record<string, unknown>[] = [];
   prepare(sql: string) { return new FakeStatement(sql, this); }
+  async batch(statements: FakeStatement[]) {
+    const armsBefore = new Map(this.arms);
+    const eventsBefore = [...this.events];
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    } catch (error) {
+      this.arms = armsBefore;
+      this.events = eventsBefore;
+      throw error;
+    }
+  }
 }
 const env = () => ({ DB: new FakeD1(), OCTOPUS_API_TOKEN: "test-secret-token" });
 const request = (path: string, options: RequestInit = {}, ip = "198.51.100.10") =>
