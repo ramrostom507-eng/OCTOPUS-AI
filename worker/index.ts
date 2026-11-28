@@ -176,6 +176,37 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   return diff === 0;
 }
 
+
+const ADMIN_COOKIE = "octopus_admin_session";
+const SESSION_TTL_SECONDS = 2592000;
+function cookieValue(request: Request, name: string): string | null {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=") || null;
+  }
+  return null;
+}
+async function sessionSignature(payload: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function validAdminSession(request: Request, env: Env): Promise<boolean> {
+  if (!env.OCTOPUS_API_TOKEN) return false;
+  const value = cookieValue(request, ADMIN_COOKIE);
+  if (!value) return false;
+  const [expiresText, signature, extra] = value.split(".");
+  if (!expiresText || !signature || extra !== undefined) return false;
+  const now = Math.floor(Date.now() / 1000), expires = Number(expiresText);
+  if (!Number.isSafeInteger(expires) || expires <= now || expires > now + SESSION_TTL_SECONDS + 60) return false;
+  const expected = await sessionSignature(expiresText, env.OCTOPUS_API_TOKEN);
+  if (signature.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < signature.length; i++) diff |= signature.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/") {
@@ -185,6 +216,22 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (request.method === "GET" && url.pathname === "/health") {
     return json({ ok: true, service: "octopus-core", runtime: "cloudflare-workers", version: "0.3.0" });
+  }
+
+
+  if (request.method === "POST" && url.pathname === "/auth/session") {
+    if (!(await authorized(request, env))) return json({ error: "Invalid administrator token" }, 401);
+    const expires = String(Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS);
+    const signature = await sessionSignature(expires, env.OCTOPUS_API_TOKEN);
+    return json({ ok: true, expiresAt: Number(expires) }, 200, {
+      "set-cookie": ADMIN_COOKIE + "=" + expires + "." + signature + "; Path=/; Max-Age=" +
+        SESSION_TTL_SECONDS + "; HttpOnly; Secure; SameSite=Lax",
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/auth/logout") {
+    return json({ ok: true }, 200, {
+      "set-cookie": ADMIN_COOKIE + "=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+    });
   }
 
   if (!url.pathname.startsWith("/v1/")) return json({ error: "Not found" }, 404);
@@ -563,7 +610,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  if (!(await authorized(request, env))) {
+  if (!(await authorized(request, env)) && !(await validAdminSession(request, env))) {
     return json(
       { error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" },
       env.OCTOPUS_API_TOKEN ? 401 : 503,
