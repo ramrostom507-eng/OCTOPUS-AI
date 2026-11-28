@@ -5,16 +5,16 @@ Priority legend: P0 = required before MVP; P1 = next release; P2 = later.
 ## P0 — Foundation
 - [ ] Create a standalone TELEKHATBOOT repository.
 - [ ] Select and document the app license and contribution policy.
-- [ ] Create Flutter workspace and CI checks.
-- [ ] Define API contracts and versioning.
-- [ ] Threat model and privacy data map.
+- [x] Create Flutter workspace and CI checks (Flutter analyze and widget tests pass in GitHub Actions).
+- [x] Define initial API contract and versioning (contract only; endpoints are not implemented).
+- [x] Draft security/privacy baseline (review and implementation remain required).
 - [ ] Decide identity and account recovery approach.
 - [ ] Establish staging environment and secret management.
 
 ## P0 — Messaging MVP
 - [ ] Sign-up/sign-in/session lifecycle.
-- [ ] Usernames and profiles.
-- [ ] Conversation creation and membership authorization.
+- [ ] Usernames and profiles (schema draft exists; signup/profile flow pending).
+- [ ] Conversation creation and membership authorization (SQL draft exists; deployment and RLS tests pending).
 - [ ] Durable one-to-one messaging.
 - [ ] Idempotent sends, retries, pagination and reconnect sync.
 - [ ] Delivery receipts and optional read receipts.
