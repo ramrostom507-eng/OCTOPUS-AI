@@ -200,6 +200,35 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
   });
 
+  it("forwards MAKSA ARAB AI requests using only the delegated user session", async () => {
+    const runtime = env();
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect((init?.headers as Record<string, string>).authorization).toBe("Bearer maksa-user-jwt");
+      expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_Iwd05yggg2IZUPJrnY3L6w_WoIJgERM");
+      return new Response(JSON.stringify({ answer: "إجابة مكسب الذكي", sources: [] }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/maksa-arab/execute", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer maksa-user-jwt",
+        origin: "https://ramrostom507-eng.github.io",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ question: "ما أفضل الأسواق لتصدير زيت الزيتون؟", language: "ar", platform: "MAKSA ARAB" }),
+    }, "198.51.100.38"), runtime);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-octopus-arm")).toBe("maksa-arab");
+    expect(await response.json()).toMatchObject({ answer: "إجابة مكسب الذكي" });
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
+      action: "maksa.ai_forwarded",
+      subject: "http:200",
+    });
+  });
+
   it("exposes the five-arm inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
@@ -210,14 +239,15 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
     expect(data.status).toBe("partial_live");
     expect(data.liveRoutingEnabled).toBe(true);
-    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex"]);
-    expect(data.pendingIntegrations).toEqual(["maksa-arab", "wow-market", "syria-real-estate"]);
+    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab"]);
+    expect(data.pendingIntegrations).toEqual(["wow-market", "syria-real-estate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
     expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");
     expect(data.integrations.find((arm) => arm.id === "omnivex")?.state).toBe("gateway_live");
-    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "maksa-arab")?.state).toBe("gateway_live");
+    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex", "maksa-arab"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
