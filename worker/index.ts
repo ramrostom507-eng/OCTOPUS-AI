@@ -43,6 +43,26 @@ const OMNIVEX_ALLOWED_ORIGINS = new Set([
   "http://localhost",
 ]);
 const OMNIVEX_EXECUTE_PATH = "/v1/integrations/omnivex/execute";
+const MAKSA_FUNCTION_URL = "https://nvpcensxvgmxdpqnenrw.supabase.co/functions/v1/maksa-ai";
+const MAKSA_PUBLISHABLE_KEY = "sb_publishable_Iwd05yggg2IZUPJrnY3L6w_WoIJgERM";
+const MAKSA_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+const MAKSA_EXECUTE_PATH = "/v1/integrations/maksa-arab/execute";
+
+function maksaCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
 
 function omnivexCors(origin: string | null): Record<string, string> {
   if (!origin) return { vary: "Origin" };
@@ -271,6 +291,72 @@ async function handle(request: Request, env: Env): Promise<Response> {
     } catch (error) {
       console.error("OMNIVEX upstream request failed", error);
       return json({ error: "OMNIVEX is temporarily unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
+
+
+  if (url.pathname === MAKSA_EXECUTE_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !MAKSA_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = maksaCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+    const delegatedAuthorization = request.headers.get("authorization") ?? "";
+    if (!delegatedAuthorization.startsWith("Bearer ") ||
+        delegatedAuthorization.length <= 20 || delegatedAuthorization.length > 8192) {
+      return json({ error: "A valid MAKSA ARAB user session is required" }, 401, cors);
+    }
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (declaredLength > 20_000) return json({ error: "Request body is too large" }, 413, cors);
+    let rawBody = "";
+    let body: any;
+    try {
+      rawBody = await request.text();
+      if (rawBody.length > 20_000) return json({ error: "Request body is too large" }, 413, cors);
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "Invalid JSON body" }, 400, cors);
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof body.question !== "string" || !body.question.trim() || body.question.length > 12_000 ||
+        (body.language !== undefined && (typeof body.language !== "string" || body.language.length > 8)) ||
+        (body.platform !== undefined && (typeof body.platform !== "string" || body.platform.length > 80))) {
+      return json({ error: "Invalid MAKSA ARAB request payload" }, 400, cors);
+    }
+    try {
+      const upstream = await fetch(MAKSA_FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          authorization: delegatedAuthorization,
+          apikey: MAKSA_PUBLISHABLE_KEY,
+          "content-type": "application/json",
+        },
+        body: rawBody,
+        redirect: "error",
+        signal: AbortSignal.timeout(60_000),
+      });
+      const responseBody = await upstream.text();
+      try {
+        await env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "maksa.ai_forwarded", "http:" + upstream.status, new Date().toISOString()).run();
+      } catch (auditError) {
+        console.warn("MAKSA ARAB request audit write failed", auditError);
+      }
+      return new Response(responseBody, {
+        status: upstream.status,
+        headers: {
+          ...cors,
+          "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-octopus-arm": "maksa-arab",
+        },
+      });
+    } catch (error) {
+      console.error("MAKSA ARAB upstream request failed", error);
+      return json({ error: "MAKSA ARAB is temporarily unavailable through OCTOPUS" }, 502, cors);
     }
   }
 
