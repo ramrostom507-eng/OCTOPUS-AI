@@ -21,13 +21,13 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 <body><main>
 <header class="top"><div class="brand"><div class="mark">🐙</div><div><h1>OCTOPUS AI</h1><div class="tag">ONE BRAIN. UNLIMITED ARMS. REAL-WORLD RESULTS.</div></div></div><div class="small">مركز القيادة والتحكم — الإصدار الأولي</div></header>
 <section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز API الخاص بالخادم. يبقى الرمز في ذاكرة الصفحة الحالية فقط ولا يُحفظ في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="off" placeholder="OCTOPUS API Token"><button id="connect" style="width:auto">اتصال</button></div><div id="connection" class="muted">غير متصل — أدخل الرمز واضغط اتصال قبل استخدام الأذرع.</div></section>
-<section class="grid">
+<section class="card"><h2>حالة تكامل المشاريع</h2><p class="muted">حالة حقيقية حسب الجسور المنشورة في النواة، وليست مجرد قائمة تسجيل.</p><button class="secondary" id="integrationRefresh">فحص التكاملات</button><div id="integrations" class="muted">اضغط فحص التكاملات بعد الاتصال.</div></section>\n<section class="grid">
 <div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
 <div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
 </section>
 <section class="card"><h2>مصنع التطبيقات — OCTOPUS APP FACTORY</h2><p class="muted">حوّل الفكرة إلى موجز مواصفات أولي. توليد الكود والبناء والنشر التلقائي مراحل مستقبلية وتتطلب موافقات واضحة.</p><textarea id="idea" placeholder="اكتب فكرة التطبيق بالتفصيل..."></textarea><button id="makeBrief">إنشاء موجز الفكرة</button><pre id="brief" style="display:none"></pre></section>
 <section class="card"><h2>سجل النشاط</h2><button class="secondary" id="audit">عرض آخر الأحداث</button><div id="events" class="muted"></div></section>
-<p class="small">تنبيه أمني: لا تضع مفاتيح التطبيقات الأخرى هنا. هذه لوحة أولية، ولا تفعّل التوجيه الحي أو النشر الإنتاجي.</p>
+<p class="small">تنبيه أمني: لا تضع مفاتيح التطبيقات الأخرى هنا. ChatMALIK متصل عبر بوابة OCTOPUS؛ بقية المشاريع لا تُعلن متصلة حتى تجهيز محولها الآمن.</p>
 </main>
 <script>
 let apiToken='';
