@@ -1,4 +1,13 @@
 import { dashboardHtml } from "../src/dashboard";
+import { createArmId } from "../src/arm-id";
+
+interface D1Result<T = unknown> { results?: T[]; }
+interface D1Statement {
+  bind(...values: unknown[]): D1Statement;
+  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+  run(): Promise<unknown>;
+}
+interface D1Database { prepare(query: string): D1Statement; batch(statements: D1Statement[]): Promise<unknown[]>; }
 
 interface Env {
   DB: D1Database;
@@ -14,10 +23,37 @@ type Arm = {
   createdAt: string;
 };
 
-const json = (data: unknown, status = 200) =>
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT = 60;
+// Best-effort per-isolate guard. Use a Cloudflare Rate Limiting binding for
+// globally consistent limits across all Worker isolates.
+const requestBuckets = new Map<string, { startedAt: number; count: number }>();
+
+function rateLimited(request: Request): boolean {
+  const now = Date.now();
+  const key = request.headers.get("cf-connecting-ip") ?? "unknown";
+  let bucket = requestBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) {
+    bucket = { startedAt: now, count: 0 };
+    requestBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (requestBuckets.size > 1000) {
+    for (const [ip, value] of requestBuckets) {
+      if (now - value.startedAt >= RATE_WINDOW_MS) requestBuckets.delete(ip);
+    }
+  }
+  return bucket.count > RATE_LIMIT;
+}
+
+const json = (data: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...extraHeaders,
+    },
   });
 
 async function authorized(request: Request, env: Env): Promise<boolean> {
@@ -36,12 +72,6 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   return diff === 0;
 }
 
-async function audit(env: Env, action: string, subject: string) {
-  await env.DB.prepare(
-    "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
-  ).bind(crypto.randomUUID(), action, subject, new Date().toISOString()).run();
-}
-
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/") {
@@ -50,12 +80,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
     });
   }
   if (request.method === "GET" && url.pathname === "/health") {
-    return json({ ok: true, service: "octopus-core", runtime: "cloudflare-workers", version: "0.2.0" });
+    return json({ ok: true, service: "octopus-core", runtime: "cloudflare-workers", version: "0.3.0" });
   }
 
   if (!url.pathname.startsWith("/v1/")) return json({ error: "Not found" }, 404);
+  if (rateLimited(request)) {
+    return json({ error: "Too many requests. Try again in one minute." }, 429, { "retry-after": "60" });
+  }
   if (!(await authorized(request, env))) {
-    return json({ error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" }, env.OCTOPUS_API_TOKEN ? 401 : 503);
+    return json(
+      { error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" },
+      env.OCTOPUS_API_TOKEN ? 401 : 503,
+    );
   }
 
   if (request.method === "GET" && url.pathname === "/v1/arms") {
@@ -76,30 +112,42 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && url.pathname === "/v1/arms") {
     let body: any;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
-    if (!body || typeof body.name !== "string" || body.name.trim().length < 2 || body.name.length > 100 ||
-        typeof body.baseUrl !== "string" || !/^https:\/\//i.test(body.baseUrl) ||
-        (body.id !== undefined && (typeof body.id !== "string" || !/^[a-z0-9-]{2,64}$/.test(body.id))) ||
-        (body.capabilities !== undefined && (!Array.isArray(body.capabilities) || body.capabilities.length > 30 ||
-          body.capabilities.some((x: unknown) => typeof x !== "string" || x.length < 1 || x.length > 60)))) {
-      return json({ error: "Invalid arm registration. Provide a name, HTTPS baseUrl and up to 30 capabilities." }, 400);
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    let parsedUrl: URL | null = null;
+    if (typeof body?.baseUrl === "string") {
+      try { parsedUrl = new URL(body.baseUrl); } catch { parsedUrl = null; }
     }
-    const id = body.id ?? body.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const validCapabilities = body?.capabilities === undefined ||
+      (Array.isArray(body.capabilities) && body.capabilities.length <= 30 &&
+        body.capabilities.every((x: unknown) => typeof x === "string" && x.trim().length >= 1 && x.trim().length <= 60));
+    if (!body || name.length < 2 || name.length > 100 ||
+        !parsedUrl || parsedUrl.protocol !== "https:" || !parsedUrl.hostname ||
+        parsedUrl.username !== "" || parsedUrl.password !== "" ||
+        (body.id !== undefined && (typeof body.id !== "string" || !/^[a-z0-9-]{2,64}$/.test(body.id))) ||
+        !validCapabilities) {
+      return json({ error: "Invalid arm registration. Provide a name, valid HTTPS baseUrl and up to 30 capabilities." }, 400);
+    }
+    const id = body.id ?? createArmId(name, crypto.randomUUID());
     const arm: Arm = {
       id,
-      name: body.name.trim(),
-      baseUrl: body.baseUrl,
-      capabilities: body.capabilities ?? [],
+      name,
+      baseUrl: parsedUrl.toString().replace(/\/$/, ""),
+      capabilities: (body.capabilities ?? []).map((x: string) => x.trim()),
       status: "pending",
       createdAt: new Date().toISOString(),
     };
     try {
-      await env.DB.prepare(
-        "INSERT INTO arms (id, name, base_url, capabilities_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(arm.id, arm.name, arm.baseUrl, JSON.stringify(arm.capabilities), arm.status, arm.createdAt).run();
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO arms (id, name, base_url, capabilities_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        ).bind(arm.id, arm.name, arm.baseUrl, JSON.stringify(arm.capabilities), arm.status, arm.createdAt),
+        env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "arm.registered", arm.id, new Date().toISOString()),
+      ]);
     } catch {
-      return json({ error: "Arm could not be saved. Check whether its ID is already registered." }, 409);
+      return json({ error: "Arm could not be saved or audited. Check whether its ID is already registered." }, 409);
     }
-    await audit(env, "arm.registered", arm.id);
     return json({ arm, note: "Registered as pending; live routing is not enabled." }, 201);
   }
 
@@ -112,7 +160,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({
       status: "brief_only",
       language: typeof body.language === "string" ? body.language : "ar",
-      idea: body.idea,
+      idea: body.idea.trim(),
       sections: ["problem", "target_users", "core_features", "user_flows", "data_and_integrations", "security", "testing", "deployment_plan"],
       approvalRequiredBefore: ["code_generation", "production_deployment", "paid_services"],
     });

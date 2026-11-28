@@ -19,15 +19,24 @@ Initial arms planned: ChatMALIK, OMNIVEX, MAKSA ARAB, WOW MARKET, and SYRIA REAL
 - No paid infrastructure or subscriptions without explicit approval.
 
 ## Current status
-This repository is an early starter scaffold. The initial registry is in-memory, task routing is a placeholder, and App Factory currently creates a brief only. It is not yet a production service.
+The Cloudflare Worker uses D1 for arm registration and audit events. The local Fastify development server currently uses an in-memory store. Task routing between arms is not implemented. App Factory currently creates a structured brief only; code generation, builds, and deployment automation are future phases. This remains an early-stage service, not a production-ready orchestration platform.
 
 ## Control dashboard
 The Arabic control dashboard is served at `/`. Enter the server-side API token when prompted; the page keeps it in memory only and does not persist it in browser storage. The dashboard can list/register pending arms, request an App Factory brief, and view the audit log.
+
+## Security notes
+- Protected `/v1/*` endpoints require `Authorization: Bearer <OCTOPUS_API_TOKEN>`.
+- The Worker compares SHA-256 digests of the supplied and expected bearer values using a constant-time byte comparison.
+- A per-isolate in-memory request threshold currently provides a best-effort guard (60 requests per IP per minute). It is not globally consistent across Worker isolates; configure a Cloudflare Rate Limiting binding before relying on it as production-grade abuse protection.
+- Arm registration accepts HTTPS URLs only and rejects URL credentials.
+- Arabic arm names are transliterated into safe ASCII IDs. If a name cannot be transliterated, a unique fallback ID is generated.
 
 ## Run locally
 1. Install Node.js 20+.
 2. Copy `.env.example` to `.env` and set a long random `OCTOPUS_API_TOKEN`.
 3. Run `npm install`.
 4. Run `npm run dev`.
+
+Run checks with `npm run build` and `npm test`.
 
 Health check: `GET /health`. Protected routes require `Authorization: Bearer <OCTOPUS_API_TOKEN>`.
