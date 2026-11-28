@@ -256,6 +256,34 @@ describe("OCTOPUS Cloudflare Worker", () => {
     });
   });
 
+  it("serves only approved Syria real-estate listings through the public gateway", async () => {
+    const runtime = env();
+    const upstreamFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      expect(url.pathname).toBe("/rest/v1/listings");
+      expect(url.searchParams.get("status")).toBe("eq.approved");
+      expect(url.searchParams.get("select")).toBe("*,listing_media(id,media_type,storage_path,sort_order)");
+      expect(url.searchParams.get("limit")).toBe("200");
+      expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_f0mnZcJCJFGQaASQx-Q4yw_5z-hSVWL");
+      return new Response(JSON.stringify([{ id: "listing-1", title: "شقة معتمدة", status: "approved" }]), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/syria-real-estate/listings", {
+      method: "GET",
+      headers: { origin: "https://ramrostom507-eng.github.io" },
+    }, "198.51.100.40"), runtime);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-octopus-arm")).toBe("syria-real-estate");
+    expect(await response.json()).toMatchObject([{ id: "listing-1", title: "شقة معتمدة" }]);
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
+      action: "syria_real_estate.approved_listings_read",
+      subject: "http:200",
+    });
+  });
+
   it("exposes the five-arm inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
@@ -266,8 +294,8 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
     expect(data.status).toBe("partial_live");
     expect(data.liveRoutingEnabled).toBe(true);
-    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab", "wow-market"]);
-    expect(data.pendingIntegrations).toEqual(["syria-real-estate"]);
+    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"]);
+    expect(data.pendingIntegrations).toEqual([]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
@@ -275,7 +303,8 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(data.integrations.find((arm) => arm.id === "omnivex")?.state).toBe("gateway_live");
     expect(data.integrations.find((arm) => arm.id === "maksa-arab")?.state).toBe("gateway_live");
     expect(data.integrations.find((arm) => arm.id === "wow-market")?.state).toBe("gateway_live");
-    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex", "maksa-arab", "wow-market"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "syria-real-estate")?.state).toBe("gateway_live");
+    expect(data.integrations.every((arm) => arm.state === "gateway_live")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
