@@ -33,7 +33,7 @@ The Arabic control dashboard is served at `/`. Enter the server-side API token w
 
 ## Five-arm integration foundation
 
-The authenticated `GET /v1/integrations` endpoint exposes the discovered project inventory and proposed scopes. `GET /v1/integrations/contract` returns the shared adapter contract. These are blueprint endpoints only: they do not call remote projects, and live routing remains disabled until each adapter is deployed and health-checked.
+The authenticated `GET /v1/integrations` endpoint exposes the five project routes implemented in the Worker and their proposed scopes. It deliberately reports them as **implemented but not runtime-verified** until a live upstream test has succeeded. `GET /v1/integrations/contract` returns the future shared adapter contract; the `/octopus/arm/*` adapter endpoints are not implemented on the remote apps yet. The current Worker has direct, narrowly scoped gateway handlers: ChatMALIK, OMNIVEX, and MAKSA ARAB forward user-authorized AI requests; WOW MARKET and SYRIA REAL ESTATE expose fixed, approved-only read projections. The dashboard must not label a route as connected merely because its code exists.
 
 See [docs/FIVE-ARM-INTEGRATION.md](docs/FIVE-ARM-INTEGRATION.md). Initial integration is read-only and user-authorized. Payments, payouts, publishing, destructive operations, and admin mutations require separate approval and are not enabled.
 
@@ -43,6 +43,6 @@ See [docs/FIVE-ARM-INTEGRATION.md](docs/FIVE-ARM-INTEGRATION.md). Initial integr
 3. Run `npm install`.
 4. Run `npm run dev`.
 
-Run checks with `npm run build` and `npm test`.
+Run checks with `npm install`, `npm run build`, and `npm test`. GitHub Actions runs these checks before deploying the Worker.
 
 Health check: `GET /health`. Protected routes require `Authorization: Bearer <OCTOPUS_API_TOKEN>`.
