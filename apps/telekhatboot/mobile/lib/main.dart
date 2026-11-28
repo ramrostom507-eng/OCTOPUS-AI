@@ -1,13 +1,25 @@
-// The current stable Flutter SDK marks this library deprecated; its replacement is not yet a compatible drop-in.
-// ignore: deprecated_member_use
+// The stable Flutter SDK currently marks this Material import deprecated.
+ // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
-  runApp(const TelekhatbootApp());
+import 'telekhatboot_backend.dart';
+
+const _projectUrl = 'https://szzoempldrnhwtgjmtgi.supabase.co';
+const _publishableKey = 'sb_publishable_0dBuU1GlK0eKw6fVICmd5g_Zq9_l3ZP';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: _projectUrl,
+    publishableKey: _publishableKey,
+  );
+  runApp(TelekhatbootApp(backend: TelekhatbootBackend(Supabase.instance.client)));
 }
 
 class TelekhatbootApp extends StatefulWidget {
-  const TelekhatbootApp({super.key});
+  const TelekhatbootApp({super.key, this.backend});
+  final TelekhatbootBackend? backend;
 
   @override
   State<TelekhatbootApp> createState() => _TelekhatbootAppState();
@@ -34,209 +46,268 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
       ),
       home: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: InboxScreen(
-          locale: _locale,
-          onLocaleChanged: _setLocale,
+        child: widget.backend == null
+            ? InboxScreen(locale: _locale, onLocaleChanged: _setLocale)
+            : AuthGate(backend: widget.backend!, locale: _locale, onLocaleChanged: _setLocale),
+      ),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key, required this.backend, required this.locale, required this.onLocaleChanged});
+  final TelekhatbootBackend backend;
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: backend.authChanges,
+      builder: (context, snapshot) {
+        if (backend.currentUser != null) {
+          return LiveInbox(backend: backend, locale: locale, onLocaleChanged: onLocaleChanged);
+        }
+        return AuthScreen(backend: backend, locale: locale, onLocaleChanged: onLocaleChanged);
+      },
+    );
+  }
+}
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key, required this.backend, required this.locale, required this.onLocaleChanged});
+  final TelekhatbootBackend backend;
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _displayName = TextEditingController();
+  bool _register = false;
+  bool _busy = false;
+  String? _error;
+
+  String t(String ar, String en, String fr) {
+    switch (widget.locale.languageCode) {
+      case 'en': return en;
+      case 'fr': return fr;
+      default: return ar;
+    }
+  }
+
+  Future<void> _submit() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      if (_register) {
+        final response = await widget.backend.signUp(
+          email: _email.text,
+          password: _password.text,
+          displayName: _displayName.text.isEmpty ? _email.text.split('@').first : _displayName.text,
+          locale: widget.locale.languageCode,
+        );
+        if (mounted && response.session == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(
+            'تم إنشاء الحساب. افحص بريدك لتأكيده ثم سجّل الدخول.',
+            'Account created. Check your email to confirm it, then sign in.',
+            'Compte créé. Confirmez votre e-mail puis connectez-vous.',
+          ))));
+        }
+      } else {
+        await widget.backend.signIn(email: _email.text, password: _password.text);
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() { _email.dispose(); _password.dispose(); _displayName.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [_LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged)],
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.public, size: 64, color: Color(0xFF2457D6)),
+                const SizedBox(height: 12),
+                Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
+                  textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 28),
+                if (_register) ...[
+                  TextField(controller: _displayName, decoration: InputDecoration(labelText: t('الاسم الظاهر', 'Display name', 'Nom affiché'))),
+                  const SizedBox(height: 12),
+                ],
+                TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: t('البريد الإلكتروني', 'Email', 'E-mail'))),
+                const SizedBox(height: 12),
+                TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: t('كلمة المرور', 'Password', 'Mot de passe'))),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  child: Text(_busy ? t('يرجى الانتظار…', 'Please wait…', 'Veuillez patienter…') :
+                    (_register ? t('إنشاء حساب', 'Create account', 'Créer un compte') : t('تسجيل الدخول', 'Sign in', 'Se connecter'))),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
+                  child: Text(_register ? t('لدي حساب بالفعل', 'I already have an account', 'J’ai déjà un compte') :
+                    t('إنشاء حساب جديد', 'Create a new account', 'Créer un compte')),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class InboxScreen extends StatelessWidget {
-  const InboxScreen({
-    required this.locale,
-    required this.onLocaleChanged,
-    super.key,
-  });
-
+class LiveInbox extends StatefulWidget {
+  const LiveInbox({super.key, required this.backend, required this.locale, required this.onLocaleChanged});
+  final TelekhatbootBackend backend;
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
 
+  @override
+  State<LiveInbox> createState() => _LiveInboxState();
+}
+
+class _LiveInboxState extends State<LiveInbox> {
+  late Future<List<Map<String, dynamic>>> _conversations;
+
   String t(String ar, String en, String fr) {
-    switch (locale.languageCode) {
-      case 'en':
-        return en;
-      case 'fr':
-        return fr;
-      default:
-        return ar;
+    switch (widget.locale.languageCode) {
+      case 'en': return en;
+      case 'fr': return fr;
+      default: return ar;
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final chats = [
-      _ChatPreview(
-        name: t('ليلى', 'Layla', 'Leïla'),
-        message: t('مرحباً! كيف حالك؟', 'Hello! How are you?', 'Bonjour ! Ça va ?'),
-        time: '10:42',
-        initials: 'L',
-        unread: 2,
-      ),
-      _ChatPreview(
-        name: t('فريق العمل', 'Project team', 'Équipe projet'),
-        message: t('تم إرسال الملف', 'The file was sent', 'Le fichier a été envoyé'),
-        time: '09:18',
-        initials: 'T',
-      ),
-      _ChatPreview(
-        name: t('أحمد', 'Ahmed', 'Ahmed'),
-        message: t('شكراً لك', 'Thank you', 'Merci'),
-        time: 'أمس',
-        initials: 'A',
-      ),
-    ];
+  void initState() { super.initState(); _reload(); }
+  void _reload() => _conversations = widget.backend.listConversations();
 
+  Future<void> _newChat() async {
+    final controller = TextEditingController();
+    final username = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('محادثة جديدة', 'New chat', 'Nouveau message')),
+        content: TextField(controller: controller, decoration: InputDecoration(prefixText: '@', labelText: t('اسم المستخدم', 'Username', 'Nom d’utilisateur'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('إلغاء', 'Cancel', 'Annuler'))),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: Text(t('متابعة', 'Continue', 'Continuer'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (username == null || username.isEmpty) return;
+    try {
+      final profile = await widget.backend.findUser(username);
+      final conversation = await widget.backend.createDirectConversation(profile['id'] as String);
+      if (!mounted) return;
+      setState(_reload);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ConversationScreen(
+        conversationId: conversation['id'] as String,
+        peerName: profile['display_name'] as String,
+        locale: widget.locale,
+      )));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _signOut() async {
+    await widget.backend.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.backend.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'TELEKHATBOOT',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.3),
-        ),
+        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: t('اللغة', 'Language', 'Langue'),
-            icon: const Icon(Icons.language),
-            onSelected: (value) => onLocaleChanged(Locale(value)),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'ar', child: Text('العربية')),
-              PopupMenuItem(value: 'en', child: Text('English')),
-              PopupMenuItem(value: 'fr', child: Text('Français')),
-            ],
-          ),
-          IconButton(
-            tooltip: t('بحث', 'Search', 'Rechercher'),
-            onPressed: () {},
-            icon: const Icon(Icons.search),
-          ),
+          _LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged),
+          IconButton(tooltip: t('تسجيل الخروج', 'Sign out', 'Déconnexion'), onPressed: _signOut, icon: const Icon(Icons.logout)),
         ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF2457D6), Color(0xFF5938B8)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t('تواصل مع العالم بلغتك', 'Connect with the world',
-                        'Connectez-vous au monde'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    t('المراسلة العالمية تبدأ من هنا', 'Global messaging starts here',
-                        'La messagerie mondiale commence ici'),
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.all(16),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF2457D6), Color(0xFF5938B8)]),
+              borderRadius: BorderRadius.circular(20),
             ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
+                style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 5),
+              Text(user?.email ?? '', style: const TextStyle(color: Colors.white70)),
+            ]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t('المحادثات', 'Chats', 'Messages'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                  ),
-                ),
-                Text(
-                  t('نموذج أولي', 'Prototype', 'Prototype'),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                ),
-              ],
-            ),
+            child: Row(children: [
+              Expanded(child: Text(t('المحادثات', 'Chats', 'Messages'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+              IconButton(onPressed: () => setState(_reload), icon: const Icon(Icons.refresh)),
+            ]),
           ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
-              itemCount: chats.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
-              itemBuilder: (context, index) {
-                final chat = chats[index];
-                return ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  leading: CircleAvatar(
-                    radius: 25,
-                    backgroundColor: const Color(0xFFE2E9FF),
-                    child: Text(
-                      chat.initials,
-                      style: const TextStyle(
-                        color: Color(0xFF2457D6),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  title: Text(
-                    chat.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    chat.message,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(chat.time,
-                          style: Theme.of(context).textTheme.labelSmall),
-                      if (chat.unread > 0) ...[
-                        const SizedBox(height: 5),
-                        CircleAvatar(
-                          radius: 9,
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
-                          child: Text(
-                            '${chat.unread}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text(chat.name),
-                      content: Text(t(
-                        'ستتوفر المحادثات الحقيقية بعد ربط الخادم.',
-                        'Live conversations will be available after the backend is connected.',
-                        'Les conversations réelles seront disponibles après la connexion du serveur.',
-                      )),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(t('حسناً', 'OK', 'OK')),
-                        ),
-                      ],
-                    ),
-                  ),
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _conversations,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                if (snapshot.hasError) return Center(child: Text(snapshot.error.toString()));
+                final rows = snapshot.data ?? [];
+                if (rows.isEmpty) return Center(child: Text(t('لا توجد محادثات بعد. ابدأ محادثة جديدة.', 'No chats yet. Start a new conversation.', 'Aucune conversation. Commencez-en une.')));
+                return ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    final me = user!.id;
+                    final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
+                    return FutureBuilder<Map<String, dynamic>>(
+                      future: widget.backend.client.from('profiles').select('display_name, username').eq('id', peerId).single(),
+                      builder: (context, profileSnapshot) {
+                        final name = profileSnapshot.data?['display_name'] as String? ?? t('مستخدم', 'User', 'Utilisateur');
+                        return ListTile(
+                          leading: const CircleAvatar(backgroundColor: Color(0xFFE2E9FF), child: Icon(Icons.person, color: Color(0xFF2457D6))),
+                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(profileSnapshot.data?['username'] as String? ?? ''),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConversationScreen(
+                            conversationId: row['id'] as String, peerName: name, locale: widget.locale,
+                          ))),
+                        );
+                      },
+                    );
+                  },
                 );
               },
             ),
@@ -244,23 +315,7 @@ class InboxScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(t('محادثة جديدة', 'New chat', 'Nouveau message')),
-            content: Text(t(
-              'سيتم تفعيل البحث عن المستخدمين بعد بناء خدمة الحسابات.',
-              'User search will be enabled after the account service is built.',
-              'La recherche des utilisateurs sera activée après la création du service de comptes.',
-            )),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(t('إغلاق', 'Close', 'Fermer')),
-              ),
-            ],
-          ),
-        ),
+        onPressed: _newChat,
         icon: const Icon(Icons.edit),
         label: Text(t('محادثة جديدة', 'New chat', 'Nouveau')),
       ),
@@ -268,15 +323,84 @@ class InboxScreen extends StatelessWidget {
   }
 }
 
-class _ChatPreview {
-  const _ChatPreview({
-    required this.name,
-    required this.message,
-    required this.time,
-    required this.initials,
-    this.unread = 0,
-  });
+class ConversationScreen extends StatelessWidget {
+  const ConversationScreen({super.key, required this.conversationId, required this.peerName, required this.locale});
+  final String conversationId;
+  final String peerName;
+  final Locale locale;
 
+  @override
+  Widget build(BuildContext context) {
+    String t(String ar, String en, String fr) => locale.languageCode == 'en' ? en : locale.languageCode == 'fr' ? fr : ar;
+    return Scaffold(
+      appBar: AppBar(title: Text(peerName)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.lock_outline, size: 52, color: Color(0xFF2457D6)),
+            const SizedBox(height: 16),
+            Text(t('تم إنشاء المحادثة على الخادم بنجاح.', 'Conversation created successfully on the server.', 'Conversation créée avec succès sur le serveur.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Text(t('إرسال الرسائل متوقف مؤقتاً حتى دمج بروتوكول تشفير طرفي مدقّق. لن نرسل رسائلك كنص مكشوف.', 'Sending is paused until an audited end-to-end encryption protocol is integrated. Your messages will not be sent as plaintext.', 'L’envoi est suspendu jusqu’à l’intégration d’un protocole de chiffrement de bout en bout audité.'), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            SelectableText(conversationId, style: Theme.of(context).textTheme.labelSmall),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// Kept as a visual-only preview for widget tests; the running app uses AuthGate.
+class InboxScreen extends StatelessWidget {
+  const InboxScreen({required this.locale, required this.onLocaleChanged, super.key});
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  String t(String ar, String en, String fr) => locale.languageCode == 'en' ? en : locale.languageCode == 'fr' ? fr : ar;
+
+  @override
+  Widget build(BuildContext context) {
+    final chats = [
+      _ChatPreview(name: t('ليلى', 'Layla', 'Leïla'), message: t('مرحباً! كيف حالك؟', 'Hello! How are you?', 'Bonjour ! Ça va ?'), time: '10:42', initials: 'L', unread: 2),
+      _ChatPreview(name: t('فريق العمل', 'Project team', 'Équipe projet'), message: t('تم إرسال الملف', 'The file was sent', 'Le fichier a été envoyé'), time: '09:18', initials: 'T'),
+      _ChatPreview(name: t('أحمد', 'Ahmed', 'Ahmed'), message: t('شكراً لك', 'Thank you', 'Merci'), time: t('أمس', 'Yesterday', 'Hier'), initials: 'A'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('TELEKHATBOOT'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
+      body: Column(children: [
+        Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(16), width: double.infinity,
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF2457D6), Color(0xFF5938B8)]), borderRadius: BorderRadius.circular(20)),
+          child: Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text(t('المحادثات', 'Chats', 'Messages')))),
+        Expanded(child: ListView(children: chats.map((chat) => ListTile(
+          leading: CircleAvatar(child: Text(chat.initials)), title: Text(chat.name), subtitle: Text(chat.message), trailing: Text(chat.time),
+        )).toList())),
+      ]),
+    );
+  }
+}
+
+class _LanguageMenu extends StatelessWidget {
+  const _LanguageMenu({required this.locale, required this.onChanged});
+  final Locale locale;
+  final ValueChanged<Locale> onChanged;
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: locale.languageCode == 'ar' ? 'اللغة' : locale.languageCode == 'fr' ? 'Langue' : 'Language',
+    icon: const Icon(Icons.language),
+    onSelected: (value) => onChanged(Locale(value)),
+    itemBuilder: (context) => const [
+      PopupMenuItem(value: 'ar', child: Text('العربية')),
+      PopupMenuItem(value: 'en', child: Text('English')),
+      PopupMenuItem(value: 'fr', child: Text('Français')),
+    ],
+  );
+}
+
+class _ChatPreview {
+  const _ChatPreview({required this.name, required this.message, required this.time, required this.initials, this.unread = 0});
   final String name;
   final String message;
   final String time;
