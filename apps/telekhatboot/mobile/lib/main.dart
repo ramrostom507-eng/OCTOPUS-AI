@@ -1,3 +1,5 @@
+// The current stable Flutter SDK marks this library deprecated; its replacement is not yet a compatible drop-in.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 void main() {
