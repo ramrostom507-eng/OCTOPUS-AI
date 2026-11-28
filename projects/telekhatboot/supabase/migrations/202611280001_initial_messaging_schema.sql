@@ -16,6 +16,49 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Create a minimal public profile automatically after Supabase Auth signup.
+create or replace function public.handle_new_user_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  requested_locale text := coalesce(new.raw_user_meta_data ->> 'preferred_locale', 'ar');
+begin
+  insert into public.profiles (id, username, display_name, preferred_locale)
+  values (
+    new.id,
+    replace(new.id::text, '-', ''),
+    left(coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), 'New user'), 80),
+    case when requested_locale in ('ar', 'en', 'fr') then requested_locale else 'ar' end
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$;
+
+drop trigger if exists on_auth_user_created_profile on auth.users;
+create trigger on_auth_user_created_profile
+  after insert on auth.users
+  for each row execute function public.handle_new_user_profile();
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists profiles_set_updated_at on public.profiles;
+create trigger profiles_set_updated_at
+  before update on public.profiles
+  for each row execute function public.set_updated_at();
+
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   kind text not null default 'direct' check (kind = 'direct'),
