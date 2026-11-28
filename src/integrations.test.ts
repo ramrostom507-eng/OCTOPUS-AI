@@ -16,9 +16,6 @@ describe("OCTOPUS integration inventory", () => {
     expect(integrationBlueprints.every(
       (arm) => arm.state === "gateway_implemented_unverified"
     )).toBe(true);
-    expect(integrationBlueprints.some(
-      (arm) => arm.state === "gateway_live"
-    )).toBe(false);
   });
 
   it("keeps the future adapter contract read-only by default", () => {
