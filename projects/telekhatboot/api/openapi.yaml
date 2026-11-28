@@ -1,0 +1,238 @@
+openapi: 3.1.0
+info:
+  title: TELEKHATBOOT API
+  version: 0.1.0
+  description: Initial API contract only. Endpoints are not implemented or deployed.
+servers:
+  - url: https://api.example.invalid
+    description: Placeholder; replace only after a real service is deployed.
+security:
+  - bearerAuth: []
+paths:
+  /v1/me:
+    get:
+      summary: Get the authenticated user's profile
+      responses:
+        '200':
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Missing or invalid session
+  /v1/users/{username}:
+    get:
+      summary: Find a user by public username
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 32
+      responses:
+        '200':
+          description: Public profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '404':
+          description: User not found
+  /v1/conversations:
+    get:
+      summary: List conversations for the authenticated user
+      responses:
+        '200':
+          description: Conversation list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+    post:
+      summary: Create or retrieve a one-to-one conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [other_user_id]
+              properties:
+                other_user_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Conversation created or retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+  /v1/conversations/{conversation_id}/messages:
+    get:
+      summary: Fetch a cursor-paginated message history
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: before
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Message page; payload is an opaque encrypted envelope
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageEnvelope'
+    post:
+      summary: Submit an idempotent encrypted message envelope
+      parameters:
+        - in: path
+          name: conversation_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessage'
+      responses:
+        '202':
+          description: Accepted for delivery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageEnvelope'
+        '409':
+          description: Idempotency key conflict
+  /v1/users/{user_id}/blocks:
+    put:
+      summary: Block a user
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: User blocked
+    delete:
+      summary: Unblock a user
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: User unblocked
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    UserProfile:
+      type: object
+      required: [id, username, display_name, preferred_locale]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        display_name:
+          type: string
+        avatar_url:
+          type: [string, 'null']
+          format: uri
+        preferred_locale:
+          type: string
+          enum: [ar, en, fr]
+    Conversation:
+      type: object
+      required: [id, type, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [direct]
+        updated_at:
+          type: string
+          format: date-time
+        last_message_preview:
+          type: [string, 'null']
+          description: Must remain null for E2EE conversations unless generated on-device.
+    SendMessage:
+      type: object
+      required: [client_message_id, envelope, protocol_version]
+      properties:
+        client_message_id:
+          type: string
+          format: uuid
+        protocol_version:
+          type: string
+        envelope:
+          type: string
+          contentEncoding: base64
+          description: Opaque client-encrypted bytes; server must not decrypt or inspect.
+    MessageEnvelope:
+      type: object
+      required: [id, conversation_id, sender_id, created_at, envelope, protocol_version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        sender_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        envelope:
+          type: string
+          contentEncoding: base64
+        protocol_version:
+          type: string
