@@ -231,7 +231,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return json({ error: "Invalid ChatMALIK request payload" }, 400, cors);
     }
 
+    const requestId = crypto.randomUUID();
+    let upstreamStage = "fetch";
     try {
+      console.info("ChatMALIK upstream request started", { requestId });
       const upstream = await fetch(CHATMALIK_FUNCTION_URL, {
         method: "POST",
         headers: {
@@ -243,7 +246,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
         redirect: "error",
         signal: AbortSignal.timeout(60_000),
       });
+      upstreamStage = "read_response";
       const responseBody = await upstream.text();
+      console.info("ChatMALIK upstream response received", {
+        requestId,
+        status: upstream.status,
+        bodyBytes: responseBody.length,
+      });
       try {
         await env.DB.prepare(
           "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
@@ -258,11 +267,23 @@ async function handle(request: Request, env: Env): Promise<Response> {
           "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
           "cache-control": "no-store",
           "x-octopus-arm": "chatmalik",
+          "x-octopus-request-id": requestId,
         },
       });
     } catch (error) {
-      console.error("ChatMALIK upstream request failed", error);
-      return json({ error: "ChatMALIK is temporarily unavailable through OCTOPUS" }, 502, cors);
+      const detail = error instanceof Error
+        ? { name: error.name, message: error.message }
+        : { name: "UnknownError", message: String(error) };
+      console.error("ChatMALIK upstream request failed", {
+        requestId,
+        stage: upstreamStage,
+        ...detail,
+      });
+      return json({
+        error: "ChatMALIK is temporarily unavailable through OCTOPUS",
+        code: "CHATMALIK_UPSTREAM_FAILED",
+        requestId,
+      }, 502, { ...cors, "x-octopus-request-id": requestId });
     }
   }
 
