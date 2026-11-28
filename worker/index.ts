@@ -193,9 +193,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (request.method === "GET" && url.pathname === "/v1/integrations") {
+    const activeIntegrations = integrationBlueprints.filter((item) => item.state === "gateway_live").map((item) => item.id);
+    const pendingIntegrations = integrationBlueprints.filter((item) => item.state !== "gateway_live").map((item) => item.id);
     return json({
-      status: "blueprint_only",
-      liveRoutingEnabled: false,
+      status: activeIntegrations.length ? "partial_live" : "blueprint_only",
+      liveRoutingEnabled: activeIntegrations.length > 0,
+      activeIntegrations,
+      pendingIntegrations,
       integrations: integrationBlueprints,
     });
   }
