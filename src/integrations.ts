@@ -1,0 +1,134 @@
+export type IntegrationState = "adapter_required" | "contract_defined";
+
+export interface IntegrationBlueprint {
+  id: string;
+  name: string;
+  repository: string;
+  backend: string;
+  discoveredInterfaces: string[];
+  proposedCapabilities: string[];
+  state: IntegrationState;
+  notes: string[];
+}
+
+/**
+ * Inventory is deliberately descriptive: it does not claim that remote arm
+ * adapters exist or that the remote services have been health-checked.
+ */
+export const integrationBlueprints: IntegrationBlueprint[] = [
+  {
+    id: "chatmalik",
+    name: "ChatMALIK",
+    repository: "ramrostom507-eng/ChatMALIK",
+    backend: "Supabase Auth + Edge Function",
+    discoveredInterfaces: ["chatmalik-chat"],
+    proposedCapabilities: ["assistant.chat", "account.session-status"],
+    state: "adapter_required",
+    notes: [
+      "The chat function is user-session protected.",
+      "OCTOPUS must not impersonate users or store user refresh tokens.",
+      "An adapter must forward a short-lived user access token with explicit consent."
+    ]
+  },
+  {
+    id: "omnivex",
+    name: "OMNIVEX",
+    repository: "ramrostom507-eng/omnivex",
+    backend: "Supabase Auth + Edge Functions",
+    discoveredInterfaces: ["omnivex-ai", "omnivex-admin"],
+    proposedCapabilities: ["business.analysis", "business.dashboard"],
+    state: "adapter_required",
+    notes: [
+      "AI and admin functions enforce user authentication/authorization.",
+      "Administrative actions remain unavailable to OCTOPUS without a scoped delegated permission."
+    ]
+  },
+  {
+    id: "maksa-arab",
+    name: "MAKSA ARAB",
+    repository: "ramrostom507-eng/maksa-platform",
+    backend: "Supabase database + Edge Function",
+    discoveredInterfaces: ["maksa-ai", "requests", "suppliers", "media_posts"],
+    proposedCapabilities: ["trade.assistant", "trade.listings.read", "trade.suppliers.read"],
+    state: "adapter_required",
+    notes: [
+      "The frontend invokes maksa-ai; its deployed function source was not present in the inspected repository paths.",
+      "Public listing reads must respect approved status and existing row-level security."
+    ]
+  },
+  {
+    id: "wow-market",
+    name: "WOW MARKET",
+    repository: "ramrostom507-eng/wow-market",
+    backend: "Supabase database",
+    discoveredInterfaces: ["products", "seller_profiles", "orders", "order_items", "seller_payouts", "site_analytics_events"],
+    proposedCapabilities: ["market.catalog.read", "market.analytics.read"],
+    state: "adapter_required",
+    notes: [
+      "The inspected repository contains SQL schema and policies, not a dedicated server-to-server adapter.",
+      "Order, payout, commission, and payment mutations are excluded from the initial integration."
+    ]
+  },
+  {
+    id: "syria-real-estate",
+    name: "SYRIA REAL ESTATE",
+    repository: "ramrostom507-eng/-syria-real-estate",
+    backend: "Supabase database + Storage",
+    discoveredInterfaces: ["properties", "property_media", "inquiries", "property-media"],
+    proposedCapabilities: ["real-estate.listings.read", "real-estate.media.metadata.read"],
+    state: "adapter_required",
+    notes: [
+      "The browser app connects directly to Supabase and relies on row-level security.",
+      "The initial adapter is read-only and must preserve approved-listing visibility rules."
+    ]
+  }
+];
+
+export const armAdapterContract = {
+  version: "1.0",
+  requiredHeaders: {
+    authorization: "Bearer <short-lived delegated token>",
+    "content-type": "application/json"
+  },
+  endpoints: {
+    health: {
+      method: "GET",
+      path: "/octopus/arm/health",
+      response: { ok: "boolean", armId: "string", contractVersion: "string" }
+    },
+    manifest: {
+      method: "GET",
+      path: "/octopus/arm/manifest",
+      response: {
+        armId: "string",
+        name: "string",
+        capabilities: ["string"],
+        readOnlyByDefault: true
+      }
+    },
+    execute: {
+      method: "POST",
+      path: "/octopus/arm/execute",
+      request: {
+        requestId: "uuid",
+        operation: "declared capability identifier",
+        input: "JSON object",
+        dryRun: true
+      },
+      response: {
+        requestId: "uuid",
+        status: "accepted | completed | rejected",
+        result: "JSON object"
+      }
+    }
+  },
+  rules: [
+    "Only capabilities declared by the arm manifest may be called.",
+    "Read-only operations are the default.",
+    "Every execution must be audited with requestId, actor, armId, operation, and outcome.",
+    "A user-scoped access token must be short-lived and must never be persisted by OCTOPUS.",
+    "Payments, publishing, destructive changes, account administration, and paid actions require explicit human approval.",
+    "Adapters must reject unknown operations and validate input schemas.",
+    "Health checks must not reveal secrets, user data, or internal environment values."
+  ]
+} as const;
