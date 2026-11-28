@@ -54,4 +54,4 @@ $('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
 $('register').onclick=async()=>{try{const d=await api('/v1/arms','POST',{name:$('armName').value.trim(),baseUrl:$('armUrl').value.trim(),capabilities:$('armCaps').value.split(',').map(x=>x.trim()).filter(Boolean)});show('registerResult','تم إرسال التسجيل: '+d.arm.id+' — الحالة: '+d.arm.status);await loadArms()}catch(e){show('registerResult',e.message)}};
 $('makeBrief').onclick=async()=>{try{const d=await api('/v1/app-factory/brief','POST',{idea:$('idea').value,language:'ar'});$('brief').style.display='block';$('brief').textContent=JSON.stringify(d,null,2)}catch(e){show('brief',e.message);$('brief').style.display='block'}};
 $('audit').onclick=async()=>{try{const d=await api('/v1/audit');$('events').textContent=JSON.stringify(d.events,null,2)}catch(e){show('events',e.message)}};
-</script></body></html>\`;
+</script></body></html>`;
