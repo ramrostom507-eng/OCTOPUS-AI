@@ -146,6 +146,60 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
   });
 
+  it("forwards OMNIVEX AI requests using only the delegated user session", async () => {
+    const runtime = env();
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect((init?.headers as Record<string, string>).authorization).toBe("Bearer omnivex-user-jwt");
+      expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_YE7YY3zHSsYiqiuAt3v2wQ_kPYCOgB3");
+      return new Response(JSON.stringify({ answer: "تحليل تجريبي", citations: [] }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer omnivex-user-jwt",
+        origin: "https://ramrostom507-eng.github.io",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ prompt: "حلل سوق الأجهزة المنزلية", mode: "business_analysis" }),
+    }, "198.51.100.35"), runtime);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-octopus-arm")).toBe("omnivex");
+    expect(await response.json()).toMatchObject({ answer: "تحليل تجريبي" });
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
+      action: "omnivex.ai_forwarded",
+      subject: "http:200",
+    });
+  });
+
+  it("rejects malformed OMNIVEX payloads before contacting Supabase", async () => {
+    const upstreamFetch = vi.fn();
+    vi.stubGlobal("fetch", upstreamFetch);
+    const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer omnivex-user-jwt",
+        origin: "https://ramrostom507-eng.github.io",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ prompt: " " }),
+    }, "198.51.100.36"), env());
+    expect(response.status).toBe(400);
+    expect(upstreamFetch).not.toHaveBeenCalled();
+  });
+
+  it("answers OMNIVEX CORS preflight for approved app origins", async () => {
+    const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
+      method: "OPTIONS",
+      headers: { origin: "https://ramrostom507-eng.github.io" },
+    }, "198.51.100.37"), env());
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
+  });
+
   it("exposes the five-arm inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
@@ -156,13 +210,14 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
     expect(data.status).toBe("partial_live");
     expect(data.liveRoutingEnabled).toBe(true);
-    expect(data.activeIntegrations).toEqual(["chatmalik"]);
-    expect(data.pendingIntegrations).toEqual(["omnivex", "maksa-arab", "wow-market", "syria-real-estate"]);
+    expect(data.activeIntegrations).toEqual(["chatmalik", "omnivex"]);
+    expect(data.pendingIntegrations).toEqual(["maksa-arab", "wow-market", "syria-real-estate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
     expect(data.integrations.find((arm) => arm.id === "chatmalik")?.state).toBe("gateway_live");
-    expect(data.integrations.filter((arm) => arm.id !== "chatmalik").every((arm) => arm.state === "adapter_required")).toBe(true);
+    expect(data.integrations.find((arm) => arm.id === "omnivex")?.state).toBe("gateway_live");
+    expect(data.integrations.filter((arm) => !["chatmalik", "omnivex"].includes(arm.id)).every((arm) => arm.state === "adapter_required")).toBe(true);
   });
 
   it("serves the shared adapter contract without enabling live execution", async () => {
