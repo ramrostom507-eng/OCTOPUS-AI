@@ -103,6 +103,16 @@ create policy "users update their own profile"
 create policy "participants read their conversations"
   on public.conversations for select to authenticated
   using ((select auth.uid()) in (user_low, user_high));
+create policy "participants create direct conversations"
+  on public.conversations for insert to authenticated
+  with check (
+    (select auth.uid()) in (user_low, user_high)
+    and not exists (
+      select 1 from public.user_blocks b
+      where (b.blocker_id = user_low and b.blocked_id = user_high)
+         or (b.blocker_id = user_high and b.blocked_id = user_low)
+    )
+  );
 create policy "users read their own block list"
   on public.user_blocks for select to authenticated
   using (blocker_id = (select auth.uid()));
@@ -139,8 +149,8 @@ create policy "participants send opaque envelopes"
 
 create or replace function public.create_direct_conversation(other_user_id uuid)
 returns public.conversations
-language plpgsql security definer set search_path = ''
-as $$
+language plpgsql security invoker set search_path = ''
+as $
 declare
   current_user_id uuid := auth.uid();
   low_id uuid;
@@ -174,14 +184,15 @@ begin
 end;
 $$;
 
-revoke all on function public.create_direct_conversation(uuid) from public;
+revoke all on function public.handle_new_user_profile() from public, anon, authenticated;
+revoke all on function public.create_direct_conversation(uuid) from public, anon;
 grant execute on function public.create_direct_conversation(uuid) to authenticated;
 revoke all on table public.profiles, public.conversations,
   public.user_blocks, public.messages from anon, authenticated;
 grant select on table public.profiles to authenticated;
 grant update (username, display_name, preferred_locale, avatar_url)
   on table public.profiles to authenticated;
-grant select on table public.conversations to authenticated;
+grant select, insert on table public.conversations to authenticated;
 grant select, insert, delete on table public.user_blocks to authenticated;
 grant select, insert on table public.messages to authenticated;
 
