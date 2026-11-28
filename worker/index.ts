@@ -191,6 +191,52 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (rateLimited(request)) {
     return json({ error: "Too many requests. Try again in one minute." }, 429, { "retry-after": "60" });
   }
+  if (url.pathname === "/v1/integrations/chatmalik/health") {
+    const origin = request.headers.get("origin");
+    if (origin && !CHATMALIK_ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed", stage: "cors" }, 403);
+    const cors = chatmalikCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+    const delegatedAuthorization = request.headers.get("authorization") ?? "";
+    if (!delegatedAuthorization.startsWith("Bearer ") || delegatedAuthorization.length <= 20 || delegatedAuthorization.length > 8192) {
+      return json({ ok: false, connected: false, stage: "session", error: "A valid ChatMALIK user session is required" }, 401, cors);
+    }
+    try {
+      const upstream = await fetch(CHATMALIK_FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          authorization: delegatedAuthorization,
+          apikey: CHATMALIK_PUBLISHABLE_KEY,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ health_check: true }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
+      const responseBody = await upstream.text();
+      let payload: any = {};
+      try { payload = JSON.parse(responseBody); } catch { /* status-only diagnostic */ }
+      const connected = upstream.ok && payload?.ok === true && payload?.service === "chatmalik-chat";
+      return json({
+        ok: connected,
+        connected,
+        service: "ChatMALIK",
+        gateway: "OCTOPUS",
+        stage: connected ? "complete" : (payload?.stage || "upstream"),
+        upstreamStatus: upstream.status,
+        details: connected ? "Authenticated ChatMALIK Edge Function responded to a health check." : (payload?.error || "Upstream health check did not confirm readiness."),
+      }, connected ? 200 : (upstream.status >= 400 ? upstream.status : 502), {
+        ...cors,
+        "x-octopus-arm": "chatmalik",
+        "cache-control": "no-store",
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("ChatMALIK health check failed", { stage: "upstream_fetch", error: detail });
+      return json({ ok: false, connected: false, service: "ChatMALIK", gateway: "OCTOPUS", stage: "upstream_fetch", error: detail }, 502, cors);
+    }
+  }
+
   if (url.pathname === CHATMALIK_EXECUTE_PATH) {
     const origin = request.headers.get("origin");
     if (origin && !CHATMALIK_ALLOWED_ORIGINS.has(origin)) {
