@@ -93,6 +93,9 @@ create table if not exists public.messages (
 create index if not exists messages_conversation_created_idx
   on public.messages (conversation_id, created_at desc, id desc);
 
+create index if not exists user_blocks_reverse_lookup_idx
+  on public.user_blocks (blocked_id, blocker_id);
+
 alter table public.profiles enable row level security;
 alter table public.conversations enable row level security;
 alter table public.user_blocks enable row level security;
@@ -103,27 +106,27 @@ create policy "profiles are readable by authenticated users"
   on public.profiles for select to authenticated using (true);
 
 create policy "users create their own profile"
-  on public.profiles for insert to authenticated with check (id = auth.uid());
+  on public.profiles for insert to authenticated with check (id = (select auth.uid()));
 
 create policy "users update their own profile"
   on public.profiles for update to authenticated
-  using (id = auth.uid()) with check (id = auth.uid());
+  using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 create policy "participants read their conversations"
   on public.conversations for select to authenticated
-  using (auth.uid() in (user_low, user_high));
+  using ((select auth.uid()) in (user_low, user_high));
 
 create policy "users read their own block list"
   on public.user_blocks for select to authenticated
-  using (blocker_id = auth.uid());
+  using (blocker_id = (select auth.uid()));
 
 create policy "users create their own blocks"
   on public.user_blocks for insert to authenticated
-  with check (blocker_id = auth.uid());
+  with check (blocker_id = (select auth.uid()));
 
 create policy "users remove their own blocks"
   on public.user_blocks for delete to authenticated
-  using (blocker_id = auth.uid());
+  using (blocker_id = (select auth.uid()));
 
 create policy "participants read conversation envelopes"
   on public.messages for select to authenticated
@@ -131,18 +134,18 @@ create policy "participants read conversation envelopes"
     exists (
       select 1 from public.conversations c
       where c.id = messages.conversation_id
-        and auth.uid() in (c.user_low, c.user_high)
+        and (select auth.uid()) in (c.user_low, c.user_high)
     )
   );
 
 create policy "participants send opaque envelopes"
   on public.messages for insert to authenticated
   with check (
-    sender_id = auth.uid()
+    sender_id = (select auth.uid())
     and exists (
       select 1 from public.conversations c
       where c.id = messages.conversation_id
-        and auth.uid() in (c.user_low, c.user_high)
+        and (select auth.uid()) in (c.user_low, c.user_high)
         and not exists (
           select 1 from public.user_blocks b
           where (b.blocker_id = c.user_low and b.blocked_id = c.user_high)
