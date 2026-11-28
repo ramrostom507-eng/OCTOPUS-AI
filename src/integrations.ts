@@ -65,10 +65,11 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase database",
     discoveredInterfaces: ["products", "seller_profiles", "orders", "order_items", "seller_payouts", "site_analytics_events"],
     proposedCapabilities: ["market.catalog.read", "market.analytics.read"],
-    state: "adapter_required",
+    state: "gateway_live",
     notes: [
-      "The inspected repository contains SQL schema and policies, not a dedicated server-to-server adapter.",
-      "Order, payout, commission, and payment mutations are excluded from the initial integration."
+      "Live read-only catalog route: GET /v1/integrations/wow-market/catalog returns approved products only.",
+      "The route exposes a fixed public product projection and never reads orders, payouts, seller-private data, or payment records.",
+      "Publishing, ordering, commissions, payouts, and payment mutations remain excluded."
     ]
   },
   {
