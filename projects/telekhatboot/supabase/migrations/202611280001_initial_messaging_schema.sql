@@ -147,10 +147,54 @@ create policy "participants send opaque envelopes"
     )
   );
 
+create or replace function public.reject_blocked_conversation()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_id = new.user_low and b.blocked_id = new.user_high)
+       or (b.blocker_id = new.user_high and b.blocked_id = new.user_low)
+  ) then
+    raise exception 'conversation unavailable' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.reject_blocked_conversation() from public, anon, authenticated;
+create trigger conversations_reject_blocked
+before insert on public.conversations for each row
+execute function public.reject_blocked_conversation();
+
+create or replace function public.reject_message_when_blocked()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare low_id uuid; high_id uuid;
+begin
+  select c.user_low, c.user_high into low_id, high_id
+  from public.conversations c where c.id = new.conversation_id;
+  if low_id is null then
+    raise exception 'conversation not found' using errcode = 'P0002';
+  end if;
+  if exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_id = low_id and b.blocked_id = high_id)
+       or (b.blocker_id = high_id and b.blocked_id = low_id)
+  ) then
+    raise exception 'message unavailable' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.reject_message_when_blocked() from public, anon, authenticated;
+create trigger messages_reject_blocked
+before insert on public.messages for each row
+execute function public.reject_message_when_blocked();
+
 create or replace function public.create_direct_conversation(other_user_id uuid)
 returns public.conversations
 language plpgsql security invoker set search_path = ''
-as $
+as $$
 declare
   current_user_id uuid := auth.uid();
   low_id uuid;
@@ -163,15 +207,8 @@ begin
   if other_user_id is null or other_user_id = current_user_id then
     raise exception 'invalid recipient' using errcode = '22023';
   end if;
-  if not exists (select 1 from auth.users u where u.id = other_user_id) then
+  if not exists (select 1 from public.profiles p where p.id = other_user_id) then
     raise exception 'recipient not found' using errcode = 'P0002';
-  end if;
-  if exists (
-    select 1 from public.user_blocks b
-    where (b.blocker_id = current_user_id and b.blocked_id = other_user_id)
-       or (b.blocker_id = other_user_id and b.blocked_id = current_user_id)
-  ) then
-    raise exception 'conversation unavailable' using errcode = '42501';
   end if;
   low_id := least(current_user_id, other_user_id);
   high_id := greatest(current_user_id, other_user_id);
