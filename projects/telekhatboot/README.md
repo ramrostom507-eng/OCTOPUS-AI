@@ -38,6 +38,15 @@ Arabic (RTL), English, French. The architecture must allow additional locales wi
 - [Product requirements](PRODUCT-REQUIREMENTS.md)
 - [Technical architecture](TECHNICAL-ARCHITECTURE.md)
 - [Implementation backlog](IMPLEMENTATION-BACKLOG.md)
+- [Security and privacy baseline](SECURITY-AND-PRIVACY-BASELINE.md)
+- [OpenAPI contract](api/openapi.yaml)
+- [Supabase schema draft](supabase/migrations/202611280001_initial_messaging_schema.sql)
+- [Database RLS tests (pgTAP)](supabase/tests/database/rls_security.test.sql)
+- [Flutter mobile starter](../../apps/telekhatboot/mobile/README.md)
 
-## Current delivery state
-Only project foundation documents have been added. No mobile app, backend, database, authentication, messaging transport, calling service, or deployment has been implemented yet.
+## Verified delivery state
+- Flutter mobile starter UI exists with Arabic, English and French language switching.
+- Flutter analyzer and three widget tests passed in GitHub Actions run [46171820900](https://github.com/ramrostom507-eng/OCTOPUS-AI/actions/runs/46171820900).
+- Initial Supabase schema and pgTAP security tests are draft artifacts only; they have **not** been run against a database or deployed.
+- API contract is documentation only; there is no live API endpoint.
+- No production authentication, message delivery, end-to-end encryption, calls, push notifications, or public deployment exists yet.
