@@ -1,4 +1,4 @@
-export type IntegrationState = "adapter_required" | "contract_defined" | "gateway_live";
+export type IntegrationState = "adapter_required" | "contract_defined" | "gateway_implemented_unverified";
 
 export interface IntegrationBlueprint {
   id: string;
@@ -12,8 +12,8 @@ export interface IntegrationBlueprint {
 }
 
 /**
- * Inventory is deliberately descriptive: it does not claim that remote arm
- * adapters exist or that the remote services have been health-checked.
+ * Inventory distinguishes implemented gateway routes from verified upstream connectivity.
+ * "gateway_implemented_unverified" means code exists, not that the remote service passed a live test.
  */
 export const integrationBlueprints: IntegrationBlueprint[] = [
   {
@@ -23,7 +23,7 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     backend: "Supabase Auth + Edge Function",
     discoveredInterfaces: ["chatmalik-chat"],
     proposedCapabilities: ["assistant.chat", "account.session-status"],
-    state: "gateway_live",
+    state: "gateway_implemented_unverified",
     notes: [
       "Live OCTOPUS gateway route: POST /v1/integrations/chatmalik/execute.",
       "The gateway forwards the short-lived ChatMALIK user access token; it does not store refresh tokens.",
