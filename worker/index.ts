@@ -34,6 +34,27 @@ const CHATMALIK_ALLOWED_ORIGINS = new Set([
   "http://localhost",
 ]);
 const CHATMALIK_EXECUTE_PATH = "/v1/integrations/chatmalik/execute";
+const OMNIVEX_FUNCTION_URL = "https://zhtzzhjiochbfopxcuqj.supabase.co/functions/v1/omnivex-ai";
+// Public Supabase publishable key; user authorization is still validated by the Edge Function.
+const OMNIVEX_PUBLISHABLE_KEY = "sb_publishable_YE7YY3zHSsYiqiuAt3v2wQ_kPYCOgB3";
+const OMNIVEX_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+const OMNIVEX_EXECUTE_PATH = "/v1/integrations/omnivex/execute";
+
+function omnivexCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
 
 function chatmalikCors(origin: string | null): Record<string, string> {
   if (!origin) return { vary: "Origin" };
@@ -182,6 +203,74 @@ async function handle(request: Request, env: Env): Promise<Response> {
     } catch (error) {
       console.error("ChatMALIK upstream request failed", error);
       return json({ error: "ChatMALIK is temporarily unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
+
+
+  if (url.pathname === OMNIVEX_EXECUTE_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !OMNIVEX_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = omnivexCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+
+    const delegatedAuthorization = request.headers.get("authorization") ?? "";
+    if (!delegatedAuthorization.startsWith("Bearer ") ||
+        delegatedAuthorization.length <= 20 || delegatedAuthorization.length > 8192) {
+      return json({ error: "A valid OMNIVEX user session is required" }, 401, cors);
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (declaredLength > 20_000) return json({ error: "Request body is too large" }, 413, cors);
+    let rawBody = "";
+    let body: any;
+    try {
+      rawBody = await request.text();
+      if (rawBody.length > 20_000) return json({ error: "Request body is too large" }, 413, cors);
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "Invalid JSON body" }, 400, cors);
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 12_000 ||
+        (body.mode !== undefined && (typeof body.mode !== "string" || body.mode.length > 80))) {
+      return json({ error: "Invalid OMNIVEX request payload" }, 400, cors);
+    }
+
+    try {
+      const upstream = await fetch(OMNIVEX_FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          authorization: delegatedAuthorization,
+          apikey: OMNIVEX_PUBLISHABLE_KEY,
+          "content-type": "application/json",
+        },
+        body: rawBody,
+        redirect: "error",
+        signal: AbortSignal.timeout(60_000),
+      });
+      const responseBody = await upstream.text();
+      try {
+        await env.DB.prepare(
+          "INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), "omnivex.ai_forwarded", "http:" + upstream.status, new Date().toISOString()).run();
+      } catch (auditError) {
+        console.warn("OMNIVEX request audit write failed", auditError);
+      }
+      return new Response(responseBody, {
+        status: upstream.status,
+        headers: {
+          ...cors,
+          "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-octopus-arm": "omnivex",
+        },
+      });
+    } catch (error) {
+      console.error("OMNIVEX upstream request failed", error);
+      return json({ error: "OMNIVEX is temporarily unavailable through OCTOPUS" }, 502, cors);
     }
   }
 
