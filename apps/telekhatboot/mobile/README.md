@@ -1,27 +1,35 @@
 # TELEKHATBOOT mobile starter
 
-Flutter starter for Android and iOS, with Arabic RTL, English and French UI.
+Flutter Android/iOS starter with Arabic RTL, English and French UI.
 
-## Configure a Supabase project
+## Live backend
 
-The mobile client reads only the public project URL and anon/publishable key at build time. Never put a Supabase service-role key in the app.
+The running app initializes the dedicated TELEKHATBOOT Supabase project using its public publishable key. The key is intended for client-side use and is protected by database grants and RLS. Never place a Supabase secret/service-role key in the mobile app.
+
+The app currently supports:
+- Email/password sign-up and sign-in.
+- Profile creation by the database auth trigger.
+- Username lookup.
+- Creating direct conversations.
+- Listing the signed-in user's conversations.
+- Sign-out and Arabic/English/French UI direction.
+
+The conversation screen deliberately does not send messages yet. The database stores opaque message envelopes only; an established, independently reviewed end-to-end encryption protocol must be integrated before enabling message composition or delivery. Do not send plaintext messages.
+
+## Database
+
+The dedicated project is TELEKHATBOOT in Frankfurt. The SQL migration is stored at `projects/telekhatboot/supabase/migrations/202611280001_initial_messaging_schema.sql`. RLS is enabled on all four public tables. Private trigger guards enforce blocking on conversation and message inserts.
+
+Configure Supabase Auth email/password confirmation and redirect settings before public testing. Ensure the four required tables and RPC are exposed through the Data API as intended; do not disable RLS.
+
+## Checks and Android test build
 
 ```sh
 flutter pub get
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
-```
-
-The SQL migration under `projects/telekhatboot/supabase/migrations` must first be reviewed and applied to a dedicated TELEKHATBOOT Supabase project. Do not apply it to any of the user's existing project databases. Configure Supabase Auth email/password and the Data API exposure for the four public tables deliberately; RLS remains mandatory.
-
-## Client adapter
-
-`lib/telekhatboot_backend.dart` provides Supabase Auth sign-up/sign-in, public username lookup, atomic direct-conversation creation, conversation listing, a realtime message stream, opaque-envelope submission, and block/unblock operations.
-
-The send method accepts only a pre-encrypted opaque envelope. No encryption protocol is implemented here, so this build must not claim end-to-end encryption. The existing inbox remains sample UI until the authentication and chat screens are wired to the adapter.
-
-## Checks
-
-```sh
 flutter analyze
 flutter test
+flutter create --platforms=android --org com.telekhatboot .
+flutter build apk --release
 ```
+
+The GitHub Actions workflow runs analysis and widget tests, builds a release APK, and uploads it as the `telekhatboot-android-apk` artifact. The APK is a development test build, not a store-ready release.
