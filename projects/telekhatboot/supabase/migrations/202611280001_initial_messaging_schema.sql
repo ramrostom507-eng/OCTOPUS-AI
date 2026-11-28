@@ -16,12 +16,8 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Create a minimal public profile automatically after Supabase Auth signup.
 create or replace function public.handle_new_user_profile()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
+returns trigger language plpgsql security definer set search_path = ''
 as $$
 declare
   requested_locale text := coalesce(new.raw_user_meta_data ->> 'preferred_locale', 'ar');
@@ -40,13 +36,11 @@ $$;
 
 drop trigger if exists on_auth_user_created_profile on auth.users;
 create trigger on_auth_user_created_profile
-  after insert on auth.users
-  for each row execute function public.handle_new_user_profile();
+  after insert on auth.users for each row
+  execute function public.handle_new_user_profile();
 
 create or replace function public.set_updated_at()
-returns trigger
-language plpgsql
-set search_path = ''
+returns trigger language plpgsql set search_path = ''
 as $$
 begin
   new.updated_at := now();
@@ -56,8 +50,8 @@ $$;
 
 drop trigger if exists profiles_set_updated_at on public.profiles;
 create trigger profiles_set_updated_at
-  before update on public.profiles
-  for each row execute function public.set_updated_at();
+  before update on public.profiles for each row
+  execute function public.set_updated_at();
 
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
@@ -84,15 +78,13 @@ create table if not exists public.messages (
   sender_id uuid not null references auth.users(id) on delete cascade,
   client_message_id uuid not null,
   protocol_version text not null check (char_length(protocol_version) between 1 and 32),
-  envelope_base64 text not null
-    check (char_length(envelope_base64) between 1 and 90000),
+  envelope_base64 text not null check (char_length(envelope_base64) between 1 and 90000),
   created_at timestamptz not null default now(),
   unique (sender_id, client_message_id)
 );
 
 create index if not exists messages_conversation_created_idx
   on public.messages (conversation_id, created_at desc, id desc);
-
 create index if not exists user_blocks_reverse_lookup_idx
   on public.user_blocks (blocked_id, blocker_id);
 
@@ -101,33 +93,25 @@ alter table public.conversations enable row level security;
 alter table public.user_blocks enable row level security;
 alter table public.messages enable row level security;
 
--- Profiles are public directory data; private account fields are deliberately absent.
 create policy "profiles are readable by authenticated users"
   on public.profiles for select to authenticated using (true);
-
 create policy "users create their own profile"
   on public.profiles for insert to authenticated with check (id = (select auth.uid()));
-
 create policy "users update their own profile"
   on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-
 create policy "participants read their conversations"
   on public.conversations for select to authenticated
   using ((select auth.uid()) in (user_low, user_high));
-
 create policy "users read their own block list"
   on public.user_blocks for select to authenticated
   using (blocker_id = (select auth.uid()));
-
 create policy "users create their own blocks"
   on public.user_blocks for insert to authenticated
   with check (blocker_id = (select auth.uid()));
-
 create policy "users remove their own blocks"
   on public.user_blocks for delete to authenticated
   using (blocker_id = (select auth.uid()));
-
 create policy "participants read conversation envelopes"
   on public.messages for select to authenticated
   using (
@@ -137,7 +121,6 @@ create policy "participants read conversation envelopes"
         and (select auth.uid()) in (c.user_low, c.user_high)
     )
   );
-
 create policy "participants send opaque envelopes"
   on public.messages for insert to authenticated
   with check (
@@ -154,12 +137,9 @@ create policy "participants send opaque envelopes"
     )
   );
 
--- Atomic direct-conversation creation. No client can choose the participant pair.
 create or replace function public.create_direct_conversation(other_user_id uuid)
 returns public.conversations
-language plpgsql
-security definer
-set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
 declare
   current_user_id uuid := auth.uid();
@@ -183,14 +163,11 @@ begin
   ) then
     raise exception 'conversation unavailable' using errcode = '42501';
   end if;
-
   low_id := least(current_user_id, other_user_id);
   high_id := greatest(current_user_id, other_user_id);
-
   insert into public.conversations (user_low, user_high)
   values (low_id, high_id)
   on conflict (user_low, user_high) do nothing;
-
   select * into result from public.conversations c
   where c.user_low = low_id and c.user_high = high_id;
   return result;
@@ -199,19 +176,29 @@ $$;
 
 revoke all on function public.create_direct_conversation(uuid) from public;
 grant execute on function public.create_direct_conversation(uuid) to authenticated;
-
--- Explicit grants: do not rely on project-wide default privileges.
 revoke all on table public.profiles, public.conversations,
   public.user_blocks, public.messages from anon, authenticated;
-
 grant select on table public.profiles to authenticated;
 grant update (username, display_name, preferred_locale, avatar_url)
   on table public.profiles to authenticated;
-
 grant select on table public.conversations to authenticated;
-
 grant select, insert, delete on table public.user_blocks to authenticated;
-
 grant select, insert on table public.messages to authenticated;
+
+-- Enable Supabase Realtime message events when the managed publication exists.
+-- If the publication is absent in a local test database, the migration remains valid.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'messages'
+     ) then
+    execute 'alter publication supabase_realtime add table public.messages';
+  end if;
+end;
+$$;
 
 commit;
