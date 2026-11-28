@@ -21,11 +21,15 @@ returns trigger language plpgsql security definer set search_path = ''
 as $$
 declare
   requested_locale text := coalesce(new.raw_user_meta_data ->> 'preferred_locale', 'ar');
+  requested_username text := new.raw_user_meta_data ->> 'username';
 begin
   insert into public.profiles (id, username, display_name, preferred_locale)
   values (
     new.id,
-    replace(new.id::text, '-', ''),
+    case
+      when requested_username ~ '^[a-zA-Z0-9_]{3,32}$' then requested_username
+      else replace(new.id::text, '-', '')
+    end,
     left(coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), 'New user'), 80),
     case when requested_locale in ('ar', 'en', 'fr') then requested_locale else 'ar' end
   )
@@ -34,6 +38,7 @@ begin
 end;
 $$;
 
+revoke all on function public.handle_new_user_profile() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created_profile on auth.users;
 create trigger on_auth_user_created_profile
   after insert on auth.users for each row
