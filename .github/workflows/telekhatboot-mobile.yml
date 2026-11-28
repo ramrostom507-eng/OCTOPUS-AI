@@ -1,0 +1,27 @@
+name: TELEKHATBOOT mobile checks
+
+on:
+  pull_request:
+    paths:
+      - "apps/telekhatboot/mobile/**"
+      - ".github/workflows/telekhatboot-mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/telekhatboot/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
