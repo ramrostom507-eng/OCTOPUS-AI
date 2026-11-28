@@ -77,12 +77,13 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     name: "SYRIA REAL ESTATE",
     repository: "ramrostom507-eng/-syria-real-estate",
     backend: "Supabase database + Storage",
-    discoveredInterfaces: ["properties", "property_media", "inquiries", "property-media"],
-    proposedCapabilities: ["real-estate.listings.read", "real-estate.media.metadata.read"],
-    state: "adapter_required",
+    discoveredInterfaces: ["listings", "listing_media", "listing_3d_media", "listing_likes", "listing_comments"],
+    proposedCapabilities: ["real-estate.listings.read"],
+    state: "gateway_live",
     notes: [
-      "The browser app connects directly to Supabase and relies on row-level security.",
-      "The initial adapter is read-only and must preserve approved-listing visibility rules."
+      "Live read-only route: GET /v1/integrations/syria-real-estate/listings returns approved listings and their media metadata.",
+      "The route uses the public Supabase key and fixed approved-status filtering; it does not expose pending listings or administrative operations.",
+      "Media signing, comments, likes, publishing, and account actions remain handled by the independent SYRIA REAL ESTATE app."
     ]
   }
 ];
