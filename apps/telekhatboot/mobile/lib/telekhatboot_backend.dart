@@ -37,40 +37,40 @@ class TelekhatbootBackend {
 
   Stream<AuthState> get authChanges => client.auth.onAuthStateChange;
 
-  Future<AuthResponse> signUp({
-    required String email,
-    required String password,
-    required String displayName,
-    required String username,
-    required String locale,
-  }) {
-    if (!const {'ar', 'en', 'fr'}.contains(locale)) {
-      throw ArgumentError.value(locale, 'locale');
+  String _normalizePhone(String value) {
+    final phone = value.trim().replaceAll(RegExp(r'[\\s()-]'), '');
+    if (!RegExp(r'^\\+[1-9][0-9]{7,14}$').hasMatch(phone)) {
+      throw ArgumentError.value(value, 'phone', 'Use international format, e.g. +963…');
     }
-    final normalizedUsername =
-        username.trim().replaceFirst(RegExp(r'^@'), '');
-    if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(normalizedUsername)) {
-      throw ArgumentError.value(username, 'username');
-    }
-    return client.auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: {
-        'display_name': displayName.trim(),
-        'username': normalizedUsername,
-        'preferred_locale': locale,
-      },
-    );
+    return phone;
   }
 
-  Future<AuthResponse> signIn({
-    required String email,
-    required String password,
-  }) =>
-      client.auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
-      );
+  Future<void> sendPhoneOtp(String phone) async {
+    await client.auth.signInWithOtp(phone: _normalizePhone(phone));
+  }
+
+  Future<AuthResponse> verifyPhoneOtp({
+    required String phone,
+    required String token,
+    required String displayName,
+  }) async {
+    final normalizedPhone = _normalizePhone(phone);
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(token.trim())) {
+      throw ArgumentError.value(token, 'token', 'Enter the 6-digit SMS code');
+    }
+    final response = await client.auth.verifyOTP(
+      type: OtpType.sms,
+      token: token.trim(),
+      phone: normalizedPhone,
+    );
+    final user = response.user ?? client.auth.currentUser;
+    if (user != null && displayName.trim().isNotEmpty) {
+      await client.from('profiles').update({
+        'display_name': displayName.trim(),
+      }).eq('id', user.id);
+    }
+    return response;
+  }
 
   Future<void> signOut() => client.auth.signOut();
 
