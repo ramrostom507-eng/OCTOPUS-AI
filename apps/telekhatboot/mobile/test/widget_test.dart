@@ -3,8 +3,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
+import 'package:telekhatboot/telekhatboot_backend.dart';
 
-void main() {
+void main() {\n  test('normalizes international phone numbers with Arabic and Persian digits', () {
+    expect(normalizeInternationalPhone('+963 944 123 456'), '+963944123456');
+    expect(normalizeInternationalPhone('+٩٦٣ ٩٤٤ ١٢٣ ٤٥٦'), '+963944123456');
+    expect(normalizeInternationalPhone('+۹۶۳ (۹۴۴) ۱۲۳-۴۵۶'), '+963944123456');
+  });
+
+  test('rejects phone numbers without a country calling code', () {
+    expect(() => normalizeInternationalPhone('0944123456'), throwsArgumentError);
+    expect(() => normalizeInternationalPhone('+963abc123456'), throwsArgumentError);
+  });
+
+
   testWidgets('can select Arabic and render the inbox RTL', (tester) async {
     await tester.pumpWidget(const TelekhatbootApp());
 
