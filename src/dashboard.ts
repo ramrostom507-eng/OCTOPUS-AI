@@ -16,11 +16,18 @@ input,textarea,button{font:inherit;border-radius:10px;padding:12px;border:1px so
 textarea{min-height:105px;resize:vertical}button{background:#dce8f8;color:#10233f;font-weight:700;cursor:pointer;border:0}button.secondary{background:#1d3553;color:#eaf2ff;border:1px solid #456080}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:190px}
 pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:1px solid #263b58;padding:12px;border-radius:10px;color:#cfe0f5}
-.status{color:#92e6bb}.small{font-size:12px;color:#8da5c2}
+.status{color:#92e6bb}.small{font-size:12px;color:#8da5c2}.chatbox{height:min(48vh,420px);min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;background:#0a1627;border:1px solid #263b58;border-radius:12px}.bubble{max-width:90%;padding:11px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.bubble.user{align-self:flex-start;background:#1d3553}.bubble.assistant{align-self:flex-end;background:#173c36}.chat-input{display:flex;gap:8px;align-items:flex-end}.chat-input textarea{min-height:54px;max-height:150px;flex:1;margin:5px 0}.chat-input button{width:auto;min-width:82px}.hint{font-size:12px;color:#8da5c2;line-height:1.6}
 </style></head>
 <body><main>
 <header class="top"><div class="brand"><div class="mark">🐙</div><div><h1>OCTOPUS AI</h1><div class="tag">ONE BRAIN. UNLIMITED ARMS. REAL-WORLD RESULTS.</div></div></div><div class="small">مركز القيادة والتحكم — الإصدار الأولي</div></header>
 <section class="card"><h2>الاتصال الآمن</h2><p class="muted">أدخل رمز المدير أول مرة فقط. سننشئ جلسة آمنة على هذا الجهاز لمدة 30 يوماً دون حفظ الرمز في المتصفح.</p><div class="row"><input id="token" type="password" autocomplete="current-password" placeholder="رمز المدير (للدخول الأول فقط)"><button id="connect" style="width:auto">دخول المدير</button><button id="logout" class="secondary" style="width:auto">تسجيل الخروج</button></div><div id="connection" class="muted">جارٍ التحقق من جلسة المدير...</div></section>
+<section class="card">
+<h2>محادثة الأخطبوط 🐙</h2>
+<p class="muted">اسأل الأخطبوط بالعربية أو بأي لغة. المحادثة محفوظة مؤقتاً في هذه الصفحة فقط، ولا تُحفظ رسائلك في قاعدة البيانات.</p>
+<div id="chatMessages" class="chatbox" aria-live="polite"><div class="bubble assistant">أهلاً بك! أنا الأخطبوط. اكتب سؤالك وسأحاول مساعدتك.</div></div>
+<div class="chat-input"><textarea id="chatInput" maxlength="4000" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك للأخطبوط"></textarea><button id="chatSend">إرسال</button></div>
+<div class="hint" id="chatStatus">تحتاج إلى تسجيل دخول المدير أولاً. لا ترسل كلمات مرور أو مفاتيح سرية هنا.</div>
+</section>
 <section class="card"><h2>حالة تكامل المشاريع</h2><p class="muted">تميّز بين المسارات المنفذة برمجياً والاتصال الخارجي الذي لم يجتز اختباراً حياً بعد.</p><button class="secondary" id="integrationRefresh">فحص التكاملات</button><div id="integrations" class="muted">اضغط فحص التكاملات بعد الاتصال.</div></section>\n<section class="grid">
 <div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
 <div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
@@ -66,6 +73,30 @@ $('logout').onclick=async()=>{
 })();
 async function loadArms(){const d=await api('/v1/arms');$('arms').replaceChildren();if(!d.arms.length){show('arms','لا توجد أذرع مسجلة بعد.');return}d.arms.forEach(a=>{const el=document.createElement('div');el.className='item';el.textContent=a.name+' — '+a.status+'\n'+a.baseUrl+'\n'+(a.capabilities||[]).join(' • ');$('arms').append(el)})}
 async function loadIntegrations(){const d=await api('/v1/integrations');const root=$('integrations');root.replaceChildren();const summary=document.createElement('div');summary.className='item';summary.textContent='الحالة: '+d.status+'\nمسارات البوابة المنفذة: '+(d.gatewayRoutesImplemented?'نعم':'لا')+'\nالاتصال الحي المثبت: '+(d.liveRoutingVerified?'نعم':'لم يتم التحقق بعد')+'\nالمشاريع التي اجتازت اختباراً حياً: '+(d.activeIntegrations||[]).join('، ')+'\nمسارات منفذة بانتظار اختبار الخدمة: '+(d.unverifiedIntegrations||[]).join('، ');root.append(summary);(d.integrations||[]).forEach(x=>{const el=document.createElement('div');el.className='item';el.textContent=x.name+' — '+(x.state==='gateway_implemented_unverified'?'مسار بوابة منفذ — الاتصال بالخدمة غير مثبت بعد':'بانتظار تنفيذ محول آمن');root.append(el)})}
+let chatHistory=[];
+function addChatBubble(role,content){
+ const el=document.createElement('div');el.className='bubble '+role;el.textContent=content;
+ $('chatMessages').append(el);$('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+}
+async function sendChat(){
+ const input=$('chatInput'), message=input.value.trim();
+ if(!message)return;
+ input.value='';$('chatSend').disabled=true;$('chatStatus').textContent='الأخطبوط يفكر...';
+ addChatBubble('user',message);
+ try{
+   const data=await api('/v1/chat','POST',{message,history:chatHistory});
+   if(!data.answer)throw new Error('لم يصل رد من الأخطبوط.');
+   chatHistory.push({role:'user',content:message},{role:'assistant',content:data.answer});
+   chatHistory=chatHistory.slice(-12);
+   addChatBubble('assistant',data.answer);
+   $('chatStatus').textContent='متصل — يمكنك متابعة الحديث.';
+ }catch(e){
+   addChatBubble('assistant','تعذر الرد: '+e.message);
+   $('chatStatus').textContent='تعذر الاتصال. تحقق من الجلسة أو جرّب لاحقاً.';
+ }finally{$('chatSend').disabled=false;input.focus()}
+}
+$('chatSend').onclick=sendChat;
+$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 $('integrationRefresh').onclick=()=>loadIntegrations().catch(e=>show('integrations',e.message));
 $('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
 $('register').onclick=async()=>{try{const d=await api('/v1/arms','POST',{name:$('armName').value.trim(),baseUrl:$('armUrl').value.trim(),capabilities:$('armCaps').value.split(',').map(x=>x.trim()).filter(Boolean)});show('registerResult','تم إرسال التسجيل: '+d.arm.id+' — الحالة: '+d.arm.status);await loadArms()}catch(e){show('registerResult',e.message)}};
