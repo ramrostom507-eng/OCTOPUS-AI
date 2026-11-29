@@ -38,11 +38,16 @@ class TelekhatbootBackend {
   Stream<AuthState> get authChanges => client.auth.onAuthStateChange;
 
   String _normalizePhone(String value) {
-    final phone = value.trim().replaceAll(RegExp(r'[\\s()-]'), '');
-    if (!RegExp(r'^\\+[1-9][0-9]{7,14}$').hasMatch(phone)) {
+    final phone = value.trim()
+        .replaceAll(' ', '')
+        .replaceAll('-', '')
+        .replaceAll('(', '')
+        .replaceAll(')', '');
+    final digits = phone.startsWith('+') ? phone.substring(1) : '';
+    if (!RegExp(r'^[0-9]{8,15}$').hasMatch(digits)) {
       throw ArgumentError.value(value, 'phone', 'Use international format, e.g. +963…');
     }
-    return phone;
+    return '+$digits';
   }
 
   Future<void> sendPhoneOtp(String phone) async {
