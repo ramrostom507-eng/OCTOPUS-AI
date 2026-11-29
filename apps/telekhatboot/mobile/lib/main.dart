@@ -129,6 +129,10 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _sendCode() async {
     setState(() { _busy = true; _error = null; });
     try {
+      final displayName = _name.text.trim();
+      if (displayName.isEmpty || displayName.length > 80) {
+        throw StateError('invalid_display_name');
+      }
       final phone = _normalizedPhone;
       if (phone == null || phone.isEmpty) throw StateError('invalid_phone');
       await widget.backend.sendPhoneOtp(phone);
@@ -157,6 +161,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String _friendlyError(Object error) {
     final raw = error.toString().toLowerCase();
+    if (raw.contains('invalid_display_name')) {
+      return t('أدخل اسماً من حرف واحد إلى 80 حرفاً.', 'Enter a name between 1 and 80 characters.', 'Saisissez un nom de 1 à 80 caractères.');
+    }
     if (raw.contains('invalid_phone') || raw.contains('phone')) {
       return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
     }
