@@ -619,6 +619,43 @@ async function handle(request: Request, env: Env): Promise<Response> {
     );
   }
 
+
+  if (request.method === "POST" && url.pathname === "/v1/media/image") {
+    let body: any;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
+    const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+    if (!prompt || prompt.length > 2048) return json({ error: "اكتب وصف صورة لا يتجاوز 2048 حرفاً." }, 400);
+    try {
+      const result: any = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+      if (typeof result?.image !== "string" || !result.image.length) return json({ error: "لم يُرجع مولّد الصور ملفاً صالحاً." }, 502);
+      try { await env.DB.prepare("INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)").bind(crypto.randomUUID(), "media.image_generated", "cloudflare-flux-1-schnell", new Date().toISOString()).run(); }
+      catch (auditError) { console.warn("Image generation audit failed", auditError); }
+      return json({ ok: true, type: "image", mimeType: "image/jpeg", dataUri: "data:image/jpeg;base64," + result.image, provider: "cloudflare-flux" });
+    } catch (error) {
+      console.error("OCTOPUS image generation failed", error);
+      return json({ error: "تعذر توليد الصورة. قد تكون حصة Workers AI اليومية قد انتهت." }, 503);
+    }
+  }
+
+  if (request.method === "POST" && url.pathname === "/v1/media/video") {
+    let body: any;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
+    const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+    if (!prompt || prompt.length > 4000) return json({ error: "اكتب وصف فيديو لا يتجاوز 4000 حرف." }, 400);
+    if (body?.confirm_paid !== true) return json({ error: "يلزم تأكيد تكلفة الفيديو قبل التنفيذ." }, 402);
+    try {
+      const result: any = await env.AI.run("pruna/p-video", { prompt, duration: 5, resolution: "720p", aspect_ratio: "16:9", draft: true });
+      const videoUrl = result?.result?.video || result?.video;
+      if (typeof videoUrl !== "string" || !videoUrl.startsWith("https://")) return json({ error: "لم يُرجع مولّد الفيديو رابطاً صالحاً." }, 502);
+      try { await env.DB.prepare("INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)").bind(crypto.randomUUID(), "media.video_generated", "pruna-p-video-5s-draft", new Date().toISOString()).run(); }
+      catch (auditError) { console.warn("Video generation audit failed", auditError); }
+      return json({ ok: true, type: "video", videoUrl, provider: "cloudflare-pruna", durationSeconds: 5, estimatedCostUsd: 0.025 });
+    } catch (error) {
+      console.error("OCTOPUS video generation failed", error);
+      return json({ error: "تعذر توليد الفيديو عبر Cloudflare. تحقق من إتاحة النموذج وحصة الحساب." }, 503);
+    }
+  }
+
   if (request.method === "POST" && url.pathname === "/v1/integrations/chatmalik/brain-health") {
     if (!(await authorized(request, env)) && !(await validAdminSession(request, env))) return json({ ok: false, connected: false, stage: "octopus_auth" }, 401);
     if (!env.CHATMALIK_BRAIN_TOKEN) return json({ ok: false, connected: false, stage: "secret_missing", error: "ChatMALIK brain token is not configured in OCTOPUS." }, 503);
