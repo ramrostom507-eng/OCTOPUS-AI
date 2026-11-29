@@ -85,6 +85,16 @@ function addChatBubble(role,content){
  const el=document.createElement('div');el.className='bubble '+role;el.textContent=content;
  $('chatMessages').append(el);$('chatMessages').scrollTop=$('chatMessages').scrollHeight;
 }
+function addChatMedia(type,data){
+ const wrap=document.createElement('div');wrap.className='bubble assistant';
+ if(type==='image'&&data.dataUri){
+  const img=document.createElement('img');img.src=data.dataUri;img.alt='صورة مولّدة بواسطة OCTOPUS';img.style.maxWidth='100%';img.style.borderRadius='12px';wrap.append(img);
+ }else if(type==='video'&&data.videoUrl){
+  const video=document.createElement('video');video.src=data.videoUrl;video.controls=true;video.playsInline=true;video.style.maxWidth='100%';video.style.borderRadius='12px';wrap.append(video);
+  const link=document.createElement('a');link.href=data.videoUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح / حفظ الفيديو';wrap.append(document.createElement('br'),link);
+ }
+ $('chatMessages').append(wrap);$('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+}
 async function sendChat(){
  const input=$('chatInput'), message=input.value.trim();
  if(!message)return;
@@ -96,7 +106,19 @@ async function sendChat(){
    chatHistory.push({role:'user',content:message},{role:'assistant',content:data.answer});
    chatHistory=chatHistory.slice(-12);
    addChatBubble('assistant',data.answer);
-   $('chatStatus').textContent='متصل — يمكنك متابعة الحديث.';
+   if(data.toolRequest){
+    const tool=data.toolRequest;
+    if(tool.type==='video'&&!confirm('طلبت إنشاء فيديو. التكلفة التقديرية 0.025 دولار لمسودة 5 ثوانٍ بدقة 720p. هل توافق على تنفيذ هذا الطلب المدفوع؟')){
+      addChatBubble('assistant','لم أنفّذ الفيديو؛ لم تتم الموافقة على التكلفة.');
+    }else{
+      $('chatStatus').textContent=tool.type==='image'?'جارٍ توليد الصورة...':'جارٍ توليد الفيديو بعد موافقتك...';
+      const media=await api(tool.type==='image'?'/v1/media/image':'/v1/media/video','POST',{prompt:tool.prompt,confirm_paid:tool.type==='video'});
+      addChatMedia(tool.type,media);
+      const resultText=tool.type==='image'?'تم توليد الصورة وإعادتها إلى المحادثة.':'تم توليد الفيديو وإعادته إلى المحادثة.';
+      chatHistory.push({role:'assistant',content:resultText});
+      $('chatStatus').textContent='اكتمل التنفيذ عبر أدوات OCTOPUS.';
+    }
+   }else $('chatStatus').textContent='متصل — يمكنك متابعة الحديث.';
  }catch(e){
    addChatBubble('assistant','تعذر الرد: '+e.message);
    $('chatStatus').textContent='تعذر الاتصال. تحقق من الجلسة أو جرّب لاحقاً.';
