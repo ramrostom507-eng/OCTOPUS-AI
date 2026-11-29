@@ -205,7 +205,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 14),
                   IntlPhoneField(
-                    initialCountryCode: WidgetsBinding.instance.platformDispatcher.locale.countryCode ?? 'SY',
+                    // TELEKHATBOOT's first-use default is Syria; users can still choose any country.
+                    // A UK device locale must not silently turn a Syrian number into a +44 number.
+                    initialCountryCode: 'SY',
                     disableLengthCheck: true,
                     invalidNumberMessage: t('رقم الهاتف غير صحيح', 'Invalid phone number', 'Numéro de téléphone invalide'),
                     decoration: InputDecoration(
