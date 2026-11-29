@@ -2,6 +2,8 @@
  // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
 
@@ -26,9 +28,32 @@ class TelekhatbootApp extends StatefulWidget {
 }
 
 class _TelekhatbootAppState extends State<TelekhatbootApp> {
-  Locale _locale = const Locale('ar');
+  Locale _locale = _deviceLocale();
 
-  void _setLocale(Locale locale) => setState(() => _locale = locale);
+  static Locale _deviceLocale() {
+    final device = WidgetsBinding.instance.platformDispatcher.locale;
+    const supported = {'ar', 'en', 'fr'};
+    return Locale(supported.contains(device.languageCode) ? device.languageCode : 'ar');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLocale();
+  }
+
+  Future<void> _restoreLocale() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('telekhatboot.locale');
+    if (!mounted || saved == null || saved.isEmpty) return;
+    setState(() => _locale = Locale(saved));
+  }
+
+  Future<void> _setLocale(Locale locale) async {
+    setState(() => _locale = locale);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('telekhatboot.locale', locale.languageCode);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +116,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _codeSent = false;
   bool _busy = false;
   String? _error;
+  String? _normalizedPhone;
 
   String t(String ar, String en, String fr) {
     switch (widget.locale.languageCode) {
@@ -103,10 +129,12 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _sendCode() async {
     setState(() { _busy = true; _error = null; });
     try {
-      await widget.backend.sendPhoneOtp(_phone.text);
+      final phone = _normalizedPhone;
+      if (phone == null || phone.isEmpty) throw StateError('invalid_phone');
+      await widget.backend.sendPhoneOtp(phone);
       if (mounted) setState(() => _codeSent = true);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,7 +144,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() { _busy = true; _error = null; });
     try {
       await widget.backend.verifyPhoneOtp(
-        phone: _phone.text,
+        phone: _normalizedPhone ?? _phone.text,
         token: _code.text,
         displayName: _name.text,
       );
@@ -125,6 +153,20 @@ class _AuthScreenState extends State<AuthScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _friendlyError(Object error) {
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('invalid_phone') || raw.contains('phone')) {
+      return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
+    }
+    if (raw.contains('rate') || raw.contains('too many') || raw.contains('sms')) {
+      return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
+    }
+    if (raw.contains('token') || raw.contains('otp') || raw.contains('code')) {
+      return t('رمز التحقق غير صحيح أو انتهت صلاحيته.', 'The verification code is incorrect or expired.', 'Le code est incorrect ou expiré.');
+    }
+    return t('تعذر إكمال الدخول. تحقق من الاتصال وحاول مجدداً.', 'Could not complete sign-in. Check your connection and try again.', 'Connexion impossible. Vérifiez votre connexion et réessayez.');
   }
 
   @override
@@ -157,14 +199,18 @@ class _AuthScreenState extends State<AuthScreen> {
                     decoration: InputDecoration(labelText: t('الاسم', 'Your name', 'Votre nom'), prefixIcon: const Icon(Icons.person_outline)),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
+                  IntlPhoneField(
+                    initialCountryCode: WidgetsBinding.instance.platformDispatcher.locale.countryCode ?? 'SY',
+                    disableLengthCheck: true,
+                    invalidNumberMessage: t('رقم الهاتف غير صحيح', 'Invalid phone number', 'Numéro de téléphone invalide'),
                     decoration: InputDecoration(
-                      labelText: t('رقم الهاتف مع رمز الدولة', 'Phone number with country code', 'Téléphone avec indicatif pays'),
-                      hintText: '+963…',
+                      labelText: t('رقم الهاتف', 'Phone number', 'Numéro de téléphone'),
                       prefixIcon: const Icon(Icons.phone_outlined),
                     ),
+                    onChanged: (phone) {
+                      _normalizedPhone = phone.completeNumber;
+                      _phone.text = phone.completeNumber;
+                    },
                   ),
                 ] else ...[
                   Text(t('أدخل رمز التحقق الذي وصلك برسالة SMS', 'Enter the SMS verification code', 'Saisissez le code reçu par SMS'), textAlign: TextAlign.center),
