@@ -13,6 +13,7 @@ interface D1Database { prepare(query: string): D1Statement; batch(statements: D1
 interface Env {
   DB: D1Database;
   OCTOPUS_API_TOKEN: string;
+  CHATMALIK_BRAIN_TOKEN?: string;
   AI: { run(model: string, input: Record<string, unknown>): Promise<any> };
 }
 
@@ -618,6 +619,26 @@ async function handle(request: Request, env: Env): Promise<Response> {
     );
   }
 
+  if (request.method === "POST" && url.pathname === "/v1/integrations/chatmalik/brain-health") {
+    if (!(await authorized(request, env)) && !(await validAdminSession(request, env))) return json({ ok: false, connected: false, stage: "octopus_auth" }, 401);
+    if (!env.CHATMALIK_BRAIN_TOKEN) return json({ ok: false, connected: false, stage: "secret_missing", error: "ChatMALIK brain token is not configured in OCTOPUS." }, 503);
+    try {
+      const upstream = await fetch("https://qitjxsofexftxrrkdvom.supabase.co/functions/v1/octopus-brain", {
+        method: "POST",
+        headers: { authorization: "Bearer " + env.CHATMALIK_BRAIN_TOKEN, "content-type": "application/json" },
+        body: JSON.stringify({ health_check: true }),
+        redirect: "manual",
+        signal: AbortSignal.timeout(15000),
+      });
+      const payload = await upstream.json().catch(() => ({}));
+      const connected = upstream.ok && payload?.ok === true && payload?.service === "ChatMALIK";
+      return json({ ok: connected, connected, service: "ChatMALIK", stage: connected ? "ready" : "upstream", upstreamStatus: upstream.status, capabilities: payload?.capabilities ?? [] }, connected ? 200 : 502);
+    } catch (error) {
+      console.error("ChatMALIK brain health check failed", error);
+      return json({ ok: false, connected: false, stage: "upstream_fetch" }, 502);
+    }
+  }
+
   if (request.method === "POST" && url.pathname === "/v1/chat") {
     let body: any;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
@@ -636,6 +657,30 @@ async function handle(request: Request, env: Env): Promise<Response> {
       "إذا سُئلت عن حالة حية لا تملك بياناتها، وضّح أنك لا تستطيع التحقق منها من هذه المحادثة ولا تخمّن.",
       "لا تزعم أن لديك وصولاً إلى ملفات أو حسابات أو أدوات غير موصولة فعلياً."
     ].join("\n");
+    if (env.CHATMALIK_BRAIN_TOKEN) {
+      const requestId = crypto.randomUUID();
+      try {
+        const upstream = await fetch("https://qitjxsofexftxrrkdvom.supabase.co/functions/v1/octopus-brain", {
+          method: "POST",
+          headers: { authorization: "Bearer " + env.CHATMALIK_BRAIN_TOKEN, "content-type": "application/json" },
+          body: JSON.stringify({ request_id: requestId, message, history: safeHistory }),
+          redirect: "manual",
+          signal: AbortSignal.timeout(55000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (upstream.ok && payload?.ok === true && typeof payload.answer === "string" && payload.answer.trim()) {
+          try {
+            await env.DB.prepare("INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)")
+              .bind(crypto.randomUUID(), "chatmalik.brain_answered", requestId, new Date().toISOString()).run();
+          } catch (auditError) { console.warn("ChatMALIK brain audit write failed", auditError); }
+          return json({ ok: true, answer: payload.answer, brain: "chatmalik", provider: payload.provider ?? "unknown", request_id: requestId });
+        }
+        console.warn("ChatMALIK brain returned non-success; using local fallback", { requestId, status: upstream.status, code: payload?.code });
+      } catch (error) {
+        console.warn("ChatMALIK brain unavailable; using local fallback", error);
+      }
+    }
+
     try {
       const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
         messages: [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }],

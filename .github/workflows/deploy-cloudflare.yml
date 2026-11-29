@@ -32,6 +32,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OCTOPUS_API_TOKEN: ${{ secrets.OCTOPUS_API_TOKEN }}
+          CHATMALIK_BRAIN_TOKEN: ${{ secrets.CHATMALIK_BRAIN_TOKEN }}
         run: |
           set -euo pipefail
           missing=()
@@ -48,10 +49,16 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         env:
           OCTOPUS_API_TOKEN: ${{ secrets.OCTOPUS_API_TOKEN }}
+          CHATMALIK_BRAIN_TOKEN: ${{ secrets.CHATMALIK_BRAIN_TOKEN }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
           preCommands: |
             echo "$OCTOPUS_API_TOKEN" | npx wrangler secret put OCTOPUS_API_TOKEN
+            if [[ -n "$CHATMALIK_BRAIN_TOKEN" ]]; then
+              echo "$CHATMALIK_BRAIN_TOKEN" | npx wrangler secret put CHATMALIK_BRAIN_TOKEN
+            else
+              echo "CHATMALIK_BRAIN_TOKEN is not configured yet; ChatMALIK routing will remain on local fallback."
+            fi
             npx wrangler d1 migrations apply octopus-core-db --remote
