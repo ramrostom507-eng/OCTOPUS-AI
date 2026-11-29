@@ -338,7 +338,7 @@ class _LiveInboxState extends State<LiveInbox> {
               Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                 style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
-              Text(user?.email ?? '', style: const TextStyle(color: Colors.white70)),
+              Text(user?.phone ?? '', style: const TextStyle(color: Colors.white70)),
             ]),
           ),
           Padding(
