@@ -264,6 +264,18 @@ class LiveInbox extends StatefulWidget {
 
 class _LiveInboxState extends State<LiveInbox> {
   late Future<List<Map<String, dynamic>>> _conversations;
+  final Map<String, Future<Map<String, dynamic>>> _profileRequests = {};
+
+  Future<Map<String, dynamic>> _profileFor(String userId) {
+    return _profileRequests.putIfAbsent(userId, () async {
+      final row = await widget.backend.client
+          .from('profiles')
+          .select('display_name, username')
+          .eq('id', userId)
+          .maybeSingle();
+      return row == null ? <String, dynamic>{} : Map<String, dynamic>.from(row);
+    });
+  }
 
   String t(String ar, String en, String fr) {
     switch (widget.locale.languageCode) {
@@ -362,13 +374,14 @@ class _LiveInboxState extends State<LiveInbox> {
                     final me = user!.id;
                     final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
                     return FutureBuilder<Map<String, dynamic>>(
-                      future: widget.backend.client.from('profiles').select('display_name, username').eq('id', peerId).single(),
+                      future: _profileFor(peerId),
                       builder: (context, profileSnapshot) {
                         final name = profileSnapshot.data?['display_name'] as String? ?? t('مستخدم', 'User', 'Utilisateur');
+                        final username = profileSnapshot.data?['username'] as String? ?? '';
                         return ListTile(
                           leading: const CircleAvatar(backgroundColor: Color(0xFFE2E9FF), child: Icon(Icons.person, color: Color(0xFF2457D6))),
                           title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(profileSnapshot.data?['username'] as String? ?? ''),
+                          subtitle: Text(username),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConversationScreen(
                             conversationId: row['id'] as String, peerName: name, locale: widget.locale,
