@@ -149,7 +149,7 @@ class _AuthScreenState extends State<AuthScreen> {
         displayName: _name.text,
       );
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -298,7 +298,7 @@ class _LiveInboxState extends State<LiveInbox> {
         locale: widget.locale,
       )));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('تعذر بدء المحادثة. تحقق من اسم المستخدم وحاول مجدداً.', 'Could not start the chat. Check the username and try again.', 'Impossible de démarrer la conversation. Vérifiez le nom et réessayez.'))));
     }
   }
 
@@ -346,7 +346,7 @@ class _LiveInboxState extends State<LiveInbox> {
               future: _conversations,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                if (snapshot.hasError) return Center(child: Text(snapshot.error.toString()));
+                if (snapshot.hasError) return Center(child: Text(t('تعذر تحميل المحادثات. حاول التحديث.', 'Could not load chats. Please refresh.', 'Impossible de charger les messages. Actualisez.')));
                 final rows = snapshot.data ?? [];
                 if (rows.isEmpty) return Center(child: Text(t('لا توجد محادثات بعد. ابدأ محادثة جديدة.', 'No chats yet. Start a new conversation.', 'Aucune conversation. Commencez-en une.')));
                 return ListView.separated(
