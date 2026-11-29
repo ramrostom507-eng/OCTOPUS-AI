@@ -5,8 +5,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Public client configuration. The publishable key is safe for client use;
 /// never embed a Supabase secret/service-role key in the mobile application.
 class TelekhatbootBackendConfig {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://szzoempldrnhwtgjmtgi.supabase.co',
+  );
+  static const publishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_0dBuU1GlK0eKw6fVICmd5g_Zq9_l3ZP',
+  );
 
   static bool get isConfigured =>
       supabaseUrl.startsWith('https://') &&
