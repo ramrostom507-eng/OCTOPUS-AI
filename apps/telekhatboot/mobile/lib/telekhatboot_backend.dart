@@ -71,6 +71,88 @@ String normalizeInternationalPhone(String value) {
   return '+$nationalDigits';
 }
 
+/// Joins a calling code (e.g. "+963") with the number typed by the user and
+/// drops the national trunk "0" (e.g. 0944... -> 944...), which otherwise
+/// produces an invalid number such as +9630944... that no SMS provider accepts.
+String joinCountryAndNational(String countryCode, String number) {
+  final national = number.replaceFirst(RegExp(r'^[0\u0660\u06F0]+'), '');
+  return '$countryCode$national';
+}
+
+enum AuthErrorKind {
+  invalidName,
+  invalidPhone,
+  smsNotConfigured,
+  smsSendFailed,
+  rateLimited,
+  badCode,
+  network,
+  unknown,
+}
+
+/// Classifies a sign-in failure by specific Supabase error codes/messages.
+/// Do NOT match on the bare word "code": every AuthException prints
+/// "statusCode", which would make any failure look like a wrong SMS code.
+AuthErrorKind classifyAuthError(Object error) {
+  final raw = error.toString().toLowerCase();
+  bool has(List<String> keys) => keys.any(raw.contains);
+  if (has(['invalid_display_name'])) return AuthErrorKind.invalidName;
+  if (has([
+    'socketexception',
+    'failed host lookup',
+    'clientexception',
+    'authretryablefetchexception',
+    'timeoutexception',
+    'handshakeexception',
+  ])) {
+    return AuthErrorKind.network;
+  }
+  if (has([
+    'phone_provider_disabled',
+    'unsupported phone provider',
+    'provider is disabled',
+    'sms provider',
+    'twilio',
+    'messagebird',
+    'vonage',
+  ])) {
+    return AuthErrorKind.smsNotConfigured;
+  }
+  if (has([
+    'sms_send_failed',
+    'error sending confirmation otp',
+    'error sending sms',
+  ])) {
+    return AuthErrorKind.smsSendFailed;
+  }
+  if (has([
+    'over_sms_send_rate_limit',
+    'over_request_rate_limit',
+    'rate limit',
+    'too many',
+  ])) {
+    return AuthErrorKind.rateLimited;
+  }
+  if (has([
+    'otp_expired',
+    'token has expired',
+    'invalid token',
+    'token is invalid',
+    'enter the 6-digit',
+  ])) {
+    return AuthErrorKind.badCode;
+  }
+  if (has([
+    'invalid_phone',
+    'use international format',
+    'validation_failed',
+    'invalid phone',
+  ])) {
+    return AuthErrorKind.invalidPhone;
+  }
+  return AuthErrorKind.unknown;
+}
+
 /// Supabase data adapter for the first messaging MVP.
 ///
 /// Message payloads must already be encrypted by a reviewed client-side
@@ -108,20 +190,20 @@ class TelekhatbootBackend {
     final user = response.user ?? client.auth.currentUser;
     if (user != null && displayName.trim().isNotEmpty) {
       final cleanName = displayName.trim();
-      final updated = await client
+      Future<Map<String, dynamic>?> saveName() => client
           .from('profiles')
           .update({'display_name': cleanName})
           .eq('id', user.id)
           .select('id')
           .maybeSingle();
-      // A missing profile row should not leave a verified user stuck at
-      // sign-in. The UUID-derived username is internal, not user-facing.
+      var updated = await saveName();
+      // The profile row is created by a database trigger when the user is
+      // created. If it is not visible yet, retry once instead of writing the
+      // row from the client (clients have no INSERT grant on profiles and must
+      // never rewrite the username).
       if (updated == null) {
-        await client.from('profiles').upsert({
-          'id': user.id,
-          'username': user.id.replaceAll('-', ''),
-          'display_name': cleanName,
-        }, onConflict: 'id');
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        updated = await saveName();
       }
     }
     return response;
@@ -133,6 +215,22 @@ class TelekhatbootBackend {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');
     if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(normalized)) {
       throw ArgumentError.value(username, 'username');
+    }
+    // Preferred: exact-username RPC (works once the reviewed privacy proposal
+    // is applied). Falls back to the legacy direct lookup while the function
+    // is not deployed, so the app works before and after that migration.
+    try {
+      final result = await client.rpc(
+        'search_profile_by_username',
+        params: {'search_username': normalized},
+      );
+      final List<dynamic> rows = result is List
+          ? result
+          : (result == null ? <dynamic>[] : <dynamic>[result]);
+      if (rows.isEmpty) throw StateError('User not found');
+      return Map<String, dynamic>.from(rows.first as Map);
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202' && e.code != '42883') rethrow;
     }
     final row = await client
         .from('profiles')

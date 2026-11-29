@@ -3,9 +3,17 @@
 -- Requires coordinated Flutter change: findUser() must call search_profile_by_username RPC.
 -- Review against the live schema and test in a disposable Supabase project first.
 
+-- FIX vs earlier draft: inside the subquery an unqualified `id` binds to
+-- conversations.id, so partners' profiles would never be readable.
+-- It is now qualified as profiles.id.
+-- Optional follow-up (not included): create unique index on lower(username)
+-- to avoid two usernames differing only by case.
+
 begin;
 
--- Profiles are visible only to the owner and existing conversation partners.
+-- 1) Profiles: expose only the signed-in user's profile and profiles of existing
+-- conversation partners. This preserves inbox display names without publishing
+-- the entire user directory.
 drop policy if exists "profiles are readable by authenticated users" on public.profiles;
 drop policy if exists "users read own and conversation partner profiles" on public.profiles;
 create policy "users read own and conversation partner profiles"
@@ -16,11 +24,12 @@ create policy "users read own and conversation partner profiles"
       select 1
       from public.conversations c
       where (select auth.uid()) in (c.user_low, c.user_high)
-        and id in (c.user_low, c.user_high)
+        and profiles.id in (c.user_low, c.user_high)
     )
   );
 
--- Username becomes immutable through the client Data API.
+-- 2) Username is immutable through the client Data API. Users may still edit
+-- their display name, language and avatar.
 revoke update on table public.profiles from authenticated;
 grant update (display_name, preferred_locale, avatar_url)
   on table public.profiles to authenticated;
@@ -31,7 +40,8 @@ create policy "users update their own profile"
   using (id = (select auth.uid()))
   with check (id = (select auth.uid()));
 
--- Exact username lookup only; no wildcard/browse-all directory.
+-- 3) Narrow exact-username lookup. It returns only the fields needed to start
+-- a chat; it does not expose a browsable directory or allow wildcard searches.
 create or replace function public.search_profile_by_username(search_username text)
 returns table (
   id uuid,
@@ -62,9 +72,10 @@ $$;
 revoke all on function public.search_profile_by_username(text) from public, anon;
 grant execute on function public.search_profile_by_username(text) to authenticated;
 
--- Preserve direct-chat creation after profile visibility is restricted.
--- This definer function checks auth.uid(); the existing blocked-user trigger
--- continues to reject conversations involving either direction of a block.
+-- 4) The existing create_direct_conversation() must still verify that the
+-- target profile exists after profile SELECT is narrowed. SECURITY DEFINER is
+-- constrained by an explicit auth.uid() check; the existing block-rejection
+-- trigger remains in force. No direct table write is granted by this function.
 create or replace function public.create_direct_conversation(other_user_id uuid)
 returns public.conversations
 language plpgsql
@@ -102,10 +113,11 @@ grant execute on function public.create_direct_conversation(uuid) to authenticat
 commit;
 
 -- REQUIRED APP FOLLOW-UP BEFORE DEPLOYMENT:
--- 1. Replace direct profiles table username lookup in findUser() with
---    client.rpc('search_profile_by_username',
---      params: {'search_username': normalized}).
--- 2. Remove username from sign-in profile upsert/update. Create fallback
---    profile with username only on INSERT; do not update username on conflict.
--- 3. Test sign-in, username lookup, inbox peer names, direct chat, and blocks
---    in a disposable Supabase project before production rollout.
+-- Replace direct .from('profiles').select(...).eq('username', ...) in
+-- telekhatboot_backend.dart findUser() with client.rpc(
+--   'search_profile_by_username', params: {'search_username': normalized}
+-- ).maybeSingle()/equivalent result handling.
+-- Keep profile reads for inbox peers; the new SELECT policy allows only peers
+-- already participating in a conversation with the current user.
+-- Also remove username from the profile upsert/update path after sign-in; only
+-- create the fallback profile on insert, never try to update username.

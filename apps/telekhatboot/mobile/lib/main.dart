@@ -1,5 +1,5 @@
 // The stable Flutter SDK currently marks this Material import deprecated.
- // ignore: deprecated_member_use
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -160,31 +160,32 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   String _friendlyError(Object error) {
-    final raw = error.toString().toLowerCase();
-    if (raw.contains('invalid_display_name')) {
-      return t('أدخل اسماً من حرف واحد إلى 80 حرفاً.', 'Enter a name between 1 and 80 characters.', 'Saisissez un nom de 1 à 80 caractères.');
+    switch (classifyAuthError(error)) {
+      case AuthErrorKind.invalidName:
+        return t('أدخل اسماً من حرف واحد إلى 80 حرفاً.', 'Enter a name between 1 and 80 characters.', 'Saisissez un nom de 1 à 80 caractères.');
+      case AuthErrorKind.invalidPhone:
+        return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
+      case AuthErrorKind.smsNotConfigured:
+        return t(
+          'خدمة رسائل SMS غير مفعّلة حالياً. يجب تفعيل مزوّد الرسائل في إعدادات Supabase.',
+          'SMS delivery is not configured. Enable a phone/SMS provider in Supabase Auth.',
+          'L’envoi SMS n’est pas configuré. Activez un fournisseur SMS dans Supabase Auth.',
+        );
+      case AuthErrorKind.smsSendFailed:
+        return t(
+          'تعذر إرسال الرسالة من مزوّد SMS. تحقق من إعدادات المزوّد ومن صحة الرقم.',
+          'The SMS provider could not send the message. Check the provider settings and the number.',
+          'Le fournisseur SMS n’a pas pu envoyer le message. Vérifiez ses réglages et le numéro.',
+        );
+      case AuthErrorKind.rateLimited:
+        return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
+      case AuthErrorKind.badCode:
+        return t('رمز التحقق غير صحيح أو انتهت صلاحيته.', 'The verification code is incorrect or expired.', 'Le code est incorrect ou expiré.');
+      case AuthErrorKind.network:
+        return t('لا يوجد اتصال بالخادم. تحقق من الإنترنت وحاول مجدداً.', 'Cannot reach the server. Check your internet connection and try again.', 'Serveur injoignable. Vérifiez votre connexion Internet et réessayez.');
+      case AuthErrorKind.unknown:
+        return t('تعذر إكمال الدخول. حاول مجدداً.', 'Could not complete sign-in. Please try again.', 'Connexion impossible. Veuillez réessayer.');
     }
-    if (raw.contains('provider is disabled') ||
-        raw.contains('phone provider') ||
-        raw.contains('sms provider') ||
-        raw.contains('twilio') ||
-        raw.contains('messagebird')) {
-      return t(
-        'خدمة رسائل SMS غير مفعّلة حالياً. يجب تفعيل مزوّد الرسائل في إعدادات Supabase.',
-        'SMS delivery is not configured. Enable a phone/SMS provider in Supabase Auth.',
-        'L’envoi SMS n’est pas configuré. Activez un fournisseur SMS dans Supabase Auth.',
-      );
-    }
-    if (raw.contains('invalid_phone') || raw.contains('phone')) {
-      return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
-    }
-    if (raw.contains('rate') || raw.contains('too many') || raw.contains('sms')) {
-      return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
-    }
-    if (raw.contains('token') || raw.contains('otp') || raw.contains('code')) {
-      return t('رمز التحقق غير صحيح أو انتهت صلاحيته.', 'The verification code is incorrect or expired.', 'Le code est incorrect ou expiré.');
-    }
-    return t('تعذر إكمال الدخول. تحقق من الاتصال وحاول مجدداً.', 'Could not complete sign-in. Check your connection and try again.', 'Connexion impossible. Vérifiez votre connexion et réessayez.');
   }
 
   @override
@@ -228,8 +229,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       prefixIcon: const Icon(Icons.phone_outlined),
                     ),
                     onChanged: (phone) {
-                      _normalizedPhone = phone.completeNumber;
-                      _phone.text = phone.completeNumber;
+                      final full = joinCountryAndNational(phone.countryCode, phone.number);
+                      _normalizedPhone = full;
+                      _phone.text = full;
                     },
                   ),
                 ] else ...[
