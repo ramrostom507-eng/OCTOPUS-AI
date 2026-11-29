@@ -155,12 +155,12 @@ function rateLimited(request: Request): boolean {
 
 function detectMediaRequest(message: string): { type: "image" | "video"; prompt: string } | null {
   const text = message.trim();
-  const videoIntent = /(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|generate|create|make)\s*(?:لي\s*)?(?:فيديو|مقطع|video)|(?:فيديو|مقطع|video)\s*(?:من|عن|لـ|عن فكرة)/i.test(text);
-  const imageIntent = /(?:أنشئ|انشئ|اصنع|ارسم|ولد|ولّد|سو[ّي]|generate|create|make|draw)\s*(?:لي\s*)?(?:صورة|رسمة|image|picture|illustration)|(?:صورة|image|picture)\s*(?:لـ|عن|تُظهر|تظهر)/i.test(text);
+  const videoIntent = /(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|صمم|صمّم|تصميم|توليد|generate|create|make)\s*(?:لي\s*)?(?:فيديو|مقطع|video)|(?:فيديو|مقطع|video)\s*(?:من|عن|لـ|عن فكرة)/i.test(text);
+  const imageIntent = /(?:أنشئ|انشئ|اصنع|اعمل|ارسم|ولد|ولّد|سو[ّي]|صمم|صمّم|تصميم|توليد|generate|create|make|draw)\s*(?:لي\s*)?(?:صورة|رسمة|تصميم|image|picture|illustration)|(?:صورة|رسمة|تصميم|image|picture)\s*(?:لـ|عن|تُظهر|تظهر|of|about)/i.test(text);
   if (!videoIntent && !imageIntent) return null;
   const prompt = text
-    .replace(/^(?:من فضلك\s*)?(?:يا أخطبوط[،, ]*)?(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|ارسم|generate|create|make|draw)\s*(?:لي\s*)?/i, "")
-    .replace(/^(?:صورة|رسمة|فيديو|مقطع|image|picture|video)\s*(?:لـ|عن|تُظهر|تظهر|of|about)?\s*/i, "")
+    .replace(/^(?:من فضلك\s*)?(?:يا أخطبوط[،, ]*)?(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|صمم|صمّم|ارسم|توليد|تصميم|generate|create|make|draw)\s*(?:لي\s*)?/i, "")
+    .replace(/^(?:صورة|رسمة|تصميم|فيديو|مقطع|image|picture|video)\s*(?:لـ|عن|تُظهر|تظهر|of|about)?\s*/i, "")
     .trim();
   return { type: videoIntent ? "video" : "image", prompt: prompt || text };
 }
