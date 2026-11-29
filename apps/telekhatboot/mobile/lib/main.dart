@@ -7,16 +7,14 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
 
-const _projectUrl = 'https://szzoempldrnhwtgjmtgi.supabase.co';
-const _publishableKey = 'sb_publishable_0dBuU1GlK0eKw6fVICmd5g_Zq9_l3ZP';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: _projectUrl,
-    publishableKey: _publishableKey,
-  );
-  runApp(TelekhatbootApp(backend: TelekhatbootBackend(Supabase.instance.client)));
+  final backendReady = await TelekhatbootBackendConfig.initialize();
+  runApp(TelekhatbootApp(
+    backend: backendReady
+        ? TelekhatbootBackend(Supabase.instance.client)
+        : null,
+  ));
 }
 
 class TelekhatbootApp extends StatefulWidget {
