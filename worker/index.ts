@@ -33,6 +33,7 @@ const CHATMALIK_ALLOWED_ORIGINS = new Set([
   "https://ramrostom507-eng.github.io",
   "https://chatmalik.pages.dev",
   "capacitor://localhost",
+  "https://localhost",
   "http://localhost",
 ]);
 const CHATMALIK_EXECUTE_PATH = "/v1/integrations/chatmalik/execute";
