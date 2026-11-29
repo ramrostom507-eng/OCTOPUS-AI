@@ -414,8 +414,6 @@ class ConversationScreen extends StatelessWidget {
             Text(t('تم إنشاء المحادثة على الخادم بنجاح.', 'Conversation created successfully on the server.', 'Conversation créée avec succès sur le serveur.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             Text(t('إرسال الرسائل متوقف مؤقتاً حتى دمج بروتوكول تشفير طرفي مدقّق. لن نرسل رسائلك كنص مكشوف.', 'Sending is paused until an audited end-to-end encryption protocol is integrated. Your messages will not be sent as plaintext.', 'L’envoi est suspendu jusqu’à l’intégration d’un protocole de chiffrement de bout en bout audité.'), textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            SelectableText(conversationId, style: Theme.of(context).textTheme.labelSmall),
           ]),
         ),
       ),
