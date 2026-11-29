@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
 import 'package:telekhatboot/telekhatboot_backend.dart';
 
-void main() {\n  test('normalizes international phone numbers with Arabic and Persian digits', () {
+void main() {
+  test('normalizes international phone numbers with Arabic and Persian digits', () {
     expect(normalizeInternationalPhone('+963 944 123 456'), '+963944123456');
     expect(normalizeInternationalPhone('+٩٦٣ ٩٤٤ ١٢٣ ٤٥٦'), '+963944123456');
     expect(normalizeInternationalPhone('+۹۶۳ (۹۴۴) ۱۲۳-۴۵۶'), '+963944123456');
