@@ -13,6 +13,7 @@ interface D1Database { prepare(query: string): D1Statement; batch(statements: D1
 interface Env {
   DB: D1Database;
   OCTOPUS_API_TOKEN: string;
+  AI: { run(model: string, input: Record<string, unknown>): Promise<any> };
 }
 
 type Arm = {
@@ -615,6 +616,48 @@ async function handle(request: Request, env: Env): Promise<Response> {
       { error: env.OCTOPUS_API_TOKEN ? "Unauthorized" : "Server token is not configured" },
       env.OCTOPUS_API_TOKEN ? 401 : 503,
     );
+  }
+
+  if (request.method === "POST" && url.pathname === "/v1/chat") {
+    let body: any;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    if (!message || message.length > 4000) return json({ error: "اكتب رسالة لا تتجاوز 4000 حرف." }, 400);
+    const history = Array.isArray(body?.history) ? body.history.slice(-12) : [];
+    const safeHistory = history
+      .filter((item: any) => item && (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" && item.content.length > 0 && item.content.length <= 4000)
+      .map((item: any) => ({ role: item.role, content: item.content }));
+    const systemPrompt = [
+      "أنت OCTOPUS AI، المساعد المركزي لمنظومة مشاريع المستخدم. تحدث بالعربية عندما يكتب بالعربية، وكن عملياً ومباشراً.",
+      "المشاريع المعروفة: ChatMALIK، OMNIVEX، MAKSA ARAB، WOW MARKET، SYRIA REAL ESTATE. لكل مشروع قاعدة بياناته وخدماته المستقلة.",
+      "دورك الحالي هو الحوار والتخطيط وشرح حالة النظام. لا تدّع أنك نفذت تعديلاً أو نشرت تطبيقاً أو اختبرت اتصالاً ما لم تؤكد لك أداة ذلك في هذه المحادثة.",
+      "لا تطلب كلمات مرور أو مفاتيح API أو رموز سرية، ولا تعرض أسراراً. لا تنفذ أو توصي بعمليات حذف أو نشر أو دفع أو تغييرات إدارية دون موافقة بشرية صريحة.",
+      "إذا سُئلت عن حالة حية لا تملك بياناتها، وضّح أنك لا تستطيع التحقق منها من هذه المحادثة ولا تخمّن.",
+      "لا تزعم أن لديك وصولاً إلى ملفات أو حسابات أو أدوات غير موصولة فعلياً."
+    ].join("\n");
+    try {
+      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+        messages: [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }],
+        max_tokens: 900,
+        temperature: 0.55
+      });
+      const answer = typeof result?.response === "string"
+        ? result.response
+        : (typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "");
+      if (!answer.trim()) {
+        console.error("OCTOPUS AI returned an empty or unsupported response shape");
+        return json({ error: "لم يصل رد مفهوم من نموذج الذكاء الاصطناعي. حاول مجدداً." }, 502);
+      }
+      try {
+        await env.DB.prepare("INSERT INTO audit_events (id, action, subject, at) VALUES (?, ?, ?, ?)")
+          .bind(crypto.randomUUID(), "chat.message", "octopus-chat", new Date().toISOString()).run();
+      } catch (auditError) { console.warn("OCTOPUS chat audit write failed", auditError); }
+      return json({ ok: true, answer, model: "@cf/google/gemma-4-26b-a4b-it" });
+    } catch (error) {
+      console.error("OCTOPUS AI inference failed", error);
+      return json({ error: "خدمة الذكاء الاصطناعي غير متاحة حالياً. قد تكون الحصة المجانية اليومية قد انتهت أو أن ربط Workers AI لم يتفعّل بعد." }, 503);
+    }
   }
 
   if (request.method === "GET" && url.pathname === "/v1/integrations") {
