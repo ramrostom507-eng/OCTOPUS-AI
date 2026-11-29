@@ -103,7 +103,6 @@ async function sendChat(){
  }finally{$('chatSend').disabled=false;input.focus()}
 }
 $('chatSend').onclick=sendChat;
-
 async function generateMedia(kind){
  const prompt=$('mediaPrompt').value.trim();
  if(!prompt){show('mediaStatus','اكتب وصفاً أولاً.');return}
@@ -114,20 +113,13 @@ async function generateMedia(kind){
  try{
   const data=await api(kind==='image'?'/v1/media/image':'/v1/media/video','POST',{prompt,confirm_paid:confirmPaid});
   if(kind==='image'&&data.dataUri){const img=document.createElement('img');img.src=data.dataUri;img.alt='Generated image';img.style.maxWidth='100%';img.style.borderRadius='12px';$('mediaResult').append(img);show('mediaStatus','تم إنشاء الصورة بواسطة Cloudflare FLUX.')}
-  else if(kind==='video'&&data.videoUrl){const video=document.createElement('video');video.src=data.videoUrl;video.controls=true;video.playsInline=true;video.style.maxWidth='100%';video.style.borderRadius='12px';$('mediaResult').append(video);const link=document.createElement('a');link.href=data.videoUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح / حفظ الفيديو';$('mediaResult').append(link);show('mediaStatus','تم إنشاء الفيديو. التكلفة التقديرية: 
-$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
-$('integrationRefresh').onclick=()=>loadIntegrations().catch(e=>show('integrations',e.message));
-$('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
-$('register').onclick=async()=>{try{const d=await api('/v1/arms','POST',{name:$('armName').value.trim(),baseUrl:$('armUrl').value.trim(),capabilities:$('armCaps').value.split(',').map(x=>x.trim()).filter(Boolean)});show('registerResult','تم إرسال التسجيل: '+d.arm.id+' — الحالة: '+d.arm.status);await loadArms()}catch(e){show('registerResult',e.message)}};
-$('makeBrief').onclick=async()=>{try{const d=await api('/v1/app-factory/brief','POST',{idea:$('idea').value,language:'ar'});$('brief').style.display='block';$('brief').textContent=JSON.stringify(d,null,2)}catch(e){show('brief',e.message);$('brief').style.display='block'}};
-$('audit').onclick=async()=>{try{const d=await api('/v1/audit');$('events').textContent=JSON.stringify(d.events,null,2)}catch(e){show('events',e.message)}};
-</script></body></html>`;+Number(data.estimatedCostUsd||0).toFixed(3))}
+  else if(kind==='video'&&data.videoUrl){const video=document.createElement('video');video.src=data.videoUrl;video.controls=true;video.playsInline=true;video.style.maxWidth='100%';video.style.borderRadius='12px';$('mediaResult').append(video);const link=document.createElement('a');link.href=data.videoUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح / حفظ الفيديو';$('mediaResult').append(link);show('mediaStatus','تم إنشاء الفيديو. التكلفة التقديرية 0.025 دولار.')}
   else throw new Error('لم تصل نتيجة صالحة.');
  }catch(e){show('mediaStatus','تعذر التنفيذ: '+e.message)}
  finally{$('generateImage').disabled=false;$('generateVideo').disabled=false}
 }
-$('generateImage').onclick=()=>generateMedia('image');$('generateVideo').onclick=()=>generateMedia('video');
-
+$('generateImage').onclick=()=>generateMedia('image');
+$('generateVideo').onclick=()=>generateMedia('video');
 $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 $('integrationRefresh').onclick=()=>loadIntegrations().catch(e=>show('integrations',e.message));
 $('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
