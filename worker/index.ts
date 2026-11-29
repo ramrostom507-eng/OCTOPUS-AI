@@ -153,6 +153,18 @@ function rateLimited(request: Request): boolean {
   return bucket.count > RATE_LIMIT;
 }
 
+function detectMediaRequest(message: string): { type: "image" | "video"; prompt: string } | null {
+  const text = message.trim();
+  const videoIntent = /(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|generate|create|make)\s*(?:لي\s*)?(?:فيديو|مقطع|video)|(?:فيديو|مقطع|video)\s*(?:من|عن|لـ|عن فكرة)/i.test(text);
+  const imageIntent = /(?:أنشئ|انشئ|اصنع|ارسم|ولد|ولّد|سو[ّي]|generate|create|make|draw)\s*(?:لي\s*)?(?:صورة|رسمة|image|picture|illustration)|(?:صورة|image|picture)\s*(?:لـ|عن|تُظهر|تظهر)/i.test(text);
+  if (!videoIntent && !imageIntent) return null;
+  const prompt = text
+    .replace(/^(?:من فضلك\s*)?(?:يا أخطبوط[،, ]*)?(?:أنشئ|انشئ|اصنع|اعمل|ولد|ولّد|سو[ّي]|ارسم|generate|create|make|draw)\s*(?:لي\s*)?/i, "")
+    .replace(/^(?:صورة|رسمة|فيديو|مقطع|image|picture|video)\s*(?:لـ|عن|تُظهر|تظهر|of|about)?\s*/i, "")
+    .trim();
+  return { type: videoIntent ? "video" : "image", prompt: prompt || text };
+}
+
 const json = (data: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -682,6 +694,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (!message || message.length > 4000) return json({ error: "اكتب رسالة لا تتجاوز 4000 حرف." }, 400);
+    const mediaRequest = detectMediaRequest(message);
+    if (mediaRequest) {
+      return json({
+        ok: true,
+        answer: mediaRequest.type === "image"
+          ? "فهمت طلبك. سأرسل وصف الصورة إلى مولّد OCTOPUS الآن."
+          : "فهمت طلب الفيديو. هذا الطلب قد يترتب عليه رسم؛ سأطلب موافقتك قبل التنفيذ.",
+        toolRequest: { type: mediaRequest.type, prompt: mediaRequest.prompt, requiresConfirmation: mediaRequest.type === "video" },
+        brain: "chatmalik+octopus-tools",
+      });
+    }
     const history = Array.isArray(body?.history) ? body.history.slice(-12) : [];
     const safeHistory = history
       .filter((item: any) => item && (item.role === "user" || item.role === "assistant") &&
