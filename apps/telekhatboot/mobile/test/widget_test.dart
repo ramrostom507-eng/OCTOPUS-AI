@@ -5,14 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
 
 void main() {
-  testWidgets('renders the Arabic inbox by default with RTL direction',
-      (tester) async {
+  testWidgets('can select Arabic and render the inbox RTL', (tester) async {
     await tester.pumpWidget(const TelekhatbootApp());
 
     expect(find.text('TELEKHATBOOT'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.language));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+
     expect(find.text('المحادثات'), findsOneWidget);
     expect(find.text('ليلى'), findsOneWidget);
-
     final appDirection = tester.widget<Directionality>(
       find.ancestor(
         of: find.text('المحادثات'),
