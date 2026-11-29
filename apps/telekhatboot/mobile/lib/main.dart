@@ -131,8 +131,10 @@ class _AuthScreenState extends State<AuthScreen> {
       if (displayName.isEmpty || displayName.length > 80) {
         throw StateError('invalid_display_name');
       }
-      final phone = _normalizedPhone;
-      if (phone == null || phone.isEmpty) throw StateError('invalid_phone');
+      // Use the canonical value emitted by IntlPhoneField; retain the
+      // controller fallback so the button never depends on a nullable callback.
+      final phone = _normalizedPhone ?? _phone.text;
+      if (phone.trim().isEmpty) throw StateError('invalid_phone');
       await widget.backend.sendPhoneOtp(phone);
       if (mounted) setState(() => _codeSent = true);
     } catch (e) {
@@ -161,6 +163,17 @@ class _AuthScreenState extends State<AuthScreen> {
     final raw = error.toString().toLowerCase();
     if (raw.contains('invalid_display_name')) {
       return t('أدخل اسماً من حرف واحد إلى 80 حرفاً.', 'Enter a name between 1 and 80 characters.', 'Saisissez un nom de 1 à 80 caractères.');
+    }
+    if (raw.contains('provider is disabled') ||
+        raw.contains('phone provider') ||
+        raw.contains('sms provider') ||
+        raw.contains('twilio') ||
+        raw.contains('messagebird')) {
+      return t(
+        'خدمة رسائل SMS غير مفعّلة حالياً. يجب تفعيل مزوّد الرسائل في إعدادات Supabase.',
+        'SMS delivery is not configured. Enable a phone/SMS provider in Supabase Auth.',
+        'L’envoi SMS n’est pas configuré. Activez un fournisseur SMS dans Supabase Auth.',
+      );
     }
     if (raw.contains('invalid_phone') || raw.contains('phone')) {
       return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
