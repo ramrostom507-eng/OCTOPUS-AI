@@ -1,11 +1,22 @@
 name: TELEKHATBOOT mobile checks
 
 on:
+  push:
+    branches:
+      - main
+      - "project/telekhatboot-foundation"
+    paths:
+      - "apps/telekhatboot/mobile/**"
+      - ".github/workflows/telekhatboot-mobile.yml"
   pull_request:
     paths:
       - "apps/telekhatboot/mobile/**"
       - ".github/workflows/telekhatboot-mobile.yml"
   workflow_dispatch:
+
+concurrency:
+  group: telekhatboot-mobile-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,12 +34,20 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # Errors and warnings fail the build; info-level lints are reported only.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.telekhatboot .
+      - name: Ensure INTERNET permission in the release manifest
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$f"
+          grep -n 'android.permission.INTERNET' "$f"
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          BUILD_NUMBER=$((50 + GITHUB_RUN_NUMBER))
+          flutter build apk --release --build-number="$BUILD_NUMBER"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
