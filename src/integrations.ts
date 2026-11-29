@@ -22,12 +22,12 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     repository: "ramrostom507-eng/ChatMALIK",
     backend: "Supabase Auth + Edge Function",
     discoveredInterfaces: ["chatmalik-chat"],
-    proposedCapabilities: ["assistant.chat", "account.session-status"],
+    proposedCapabilities: ["assistant.chat", "assistant.multilingual"],
     state: "gateway_implemented_unverified",
     notes: [
-      "OCTOPUS gateway route implemented but upstream connectivity not yet verified: POST /v1/integrations/chatmalik/execute.",
-      "The gateway forwards the short-lived ChatMALIK user access token; it does not store refresh tokens.",
-      "ChatMALIK keeps a direct Supabase Edge Function fallback if the OCTOPUS gateway is unavailable."
+      "A dedicated service-to-service brain adapter is being added at the ChatMALIK Edge Function octopus-brain.",
+      "OCTOPUS will send only the current prompt and a short, filtered chat history; ChatMALIK does not read or persist user conversations or private memory through this adapter.",
+      "Live routing remains unverified until the shared OCTOPUS_BRAIN_TOKEN is configured on both backends and a real prompt/answer test passes."
     ]
   },
   {
