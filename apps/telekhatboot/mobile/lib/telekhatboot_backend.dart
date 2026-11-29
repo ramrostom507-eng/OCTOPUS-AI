@@ -43,18 +43,7 @@ class TelekhatbootBackend {
 
   Stream<AuthState> get authChanges => client.auth.onAuthStateChange;
 
-  String _normalizePhone(String value) {
-    final phone = value.trim()
-        .replaceAll(' ', '')
-        .replaceAll('-', '')
-        .replaceAll('(', '')
-        .replaceAll(')', '');
-    final digits = phone.startsWith('+') ? phone.substring(1) : '';
-    if (!RegExp(r'^[0-9]{8,15}$').hasMatch(digits)) {
-      throw ArgumentError.value(value, 'phone', 'Use international format, e.g. +963…');
-    }
-    return '+$digits';
-  }
+  String _normalizePhone(String value) => normalizeInternationalPhone(value);
 
   Future<void> sendPhoneOtp(String phone) async {
     await client.auth.signInWithOtp(phone: _normalizePhone(phone));
@@ -76,9 +65,23 @@ class TelekhatbootBackend {
     );
     final user = response.user ?? client.auth.currentUser;
     if (user != null && displayName.trim().isNotEmpty) {
-      await client.from('profiles').update({
-        'display_name': displayName.trim(),
-      }).eq('id', user.id);
+      final cleanName = displayName.trim();
+      final updated = await client
+          .from('profiles')
+          .update({'display_name': cleanName})
+          .eq('id', user.id)
+          .select('id')
+          .maybeSingle();
+      // A missing profile row should not leave a successfully verified user
+      // stuck at the sign-in screen. The UUID-derived username is internal;
+      // the user is never asked to choose one.
+      if (updated == null) {
+        await client.from('profiles').upsert({
+          'id': user.id,
+          'username': user.id.replaceAll('-', ''),
+          'display_name': cleanName,
+        }, onConflict: 'id');
+      }
     }
     return response;
   }
