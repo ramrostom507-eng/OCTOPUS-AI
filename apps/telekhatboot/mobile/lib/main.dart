@@ -85,11 +85,10 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _displayName = TextEditingController();
-  final _username = TextEditingController();
-  bool _register = false;
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  bool _codeSent = false;
   bool _busy = false;
   String? _error;
 
@@ -101,29 +100,26 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _sendCode() async {
     setState(() { _busy = true; _error = null; });
     try {
-      if (_register) {
-        final response = await widget.backend.signUp(
-          email: _email.text,
-          password: _password.text,
-          displayName: _displayName.text.isEmpty ? _email.text.split('@').first : _displayName.text,
-          username: _username.text,
-          locale: widget.locale.languageCode,
-        );
-        if (mounted && response.session == null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(
-            'تم إنشاء الحساب. افحص بريدك لتأكيده ثم سجّل الدخول.',
-            'Account created. Check your email to confirm it, then sign in.',
-            'Compte créé. Confirmez votre e-mail puis connectez-vous.',
-          ))));
-        }
-      } else {
-        await widget.backend.signIn(email: _email.text, password: _password.text);
-      }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      await widget.backend.sendPhoneOtp(_phone.text);
+      if (mounted) setState(() => _codeSent = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyCode() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      await widget.backend.verifyPhoneOtp(
+        phone: _phone.text,
+        token: _code.text,
+        displayName: _name.text,
+      );
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -132,7 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   @override
-  void dispose() { _email.dispose(); _password.dispose(); _displayName.dispose(); _username.dispose(); super.dispose(); }
+  void dispose() { _name.dispose(); _phone.dispose(); _code.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -154,29 +150,47 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 28),
-                if (_register) ...[
-                  TextField(controller: _username, decoration: InputDecoration(labelText: t('اسم المستخدم (3-32 حرفاً)', 'Username (3-32 characters)', 'Nom d’utilisateur (3-32 caractères)'), prefixText: '@')),
+                if (!_codeSent) ...[
+                  TextField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(labelText: t('الاسم', 'Your name', 'Votre nom'), prefixIcon: const Icon(Icons.person_outline)),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: t('رقم الهاتف مع رمز الدولة', 'Phone number with country code', 'Téléphone avec indicatif pays'),
+                      hintText: '+963…',
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                    ),
+                  ),
+                ] else ...[
+                  Text(t('أدخل رمز التحقق الذي وصلك برسالة SMS', 'Enter the SMS verification code', 'Saisissez le code reçu par SMS'), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  TextField(controller: _displayName, decoration: InputDecoration(labelText: t('الاسم الظاهر', 'Display name', 'Nom affiché'))),
-                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _code,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(labelText: t('رمز التحقق', 'Verification code', 'Code de vérification')),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => setState(() { _codeSent = false; _error = null; }),
+                    child: Text(t('تغيير رقم الهاتف', 'Change phone number', 'Modifier le numéro')),
+                  ),
                 ],
-                TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: t('البريد الإلكتروني', 'Email', 'E-mail'))),
-                const SizedBox(height: 12),
-                TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: t('كلمة المرور', 'Password', 'Mot de passe'))),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
                 const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: _busy ? null : _submit,
+                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
                   child: Text(_busy ? t('يرجى الانتظار…', 'Please wait…', 'Veuillez patienter…') :
-                    (_register ? t('إنشاء حساب', 'Create account', 'Créer un compte') : t('تسجيل الدخول', 'Sign in', 'Se connecter'))),
-                ),
-                TextButton(
-                  onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
-                  child: Text(_register ? t('لدي حساب بالفعل', 'I already have an account', 'J’ai déjà un compte') :
-                    t('إنشاء حساب جديد', 'Create a new account', 'Créer un compte')),
+                    (_codeSent ? t('تأكيد الرمز والدخول', 'Verify and continue', 'Vérifier et continuer') :
+                      t('متابعة', 'Continue', 'Continuer'))),
                 ),
               ],
             ),
