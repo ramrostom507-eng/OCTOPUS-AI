@@ -2,27 +2,31 @@
 
 Flutter Android/iOS starter with Arabic RTL, English and French UI.
 
-## Live backend
+## Current sign-in flow
 
-The running app initializes the dedicated TELEKHATBOOT Supabase project using its public publishable key. The key is intended for client-side use and is protected by database grants and RLS. Never place a Supabase secret/service-role key in the mobile app.
+- The app requests a display name and international phone number.
+- Supabase Phone Auth sends an SMS one-time password (OTP).
+- The app verifies the OTP and updates the signed-in user's display name.
+- Supabase Flutter persists the auth session using its default local session storage.
+- The app currently exposes Arabic, English and French only. Other device languages currently fall back to Arabic; this is not yet full global localization.
 
-The app currently supports:
-- Email/password sign-up and sign-in.
-- Profile creation by the database auth trigger.
-- Username lookup.
-- Creating direct conversations.
-- Listing the signed-in user's conversations.
-- Sign-out and Arabic/English/French UI direction.
+The phone field uses the selected country calling code and submits the international number. A working SMS provider, templates, and provider limits must be configured in the TELEKHATBOOT Supabase Auth project before real SMS sign-in can be considered operational.
+
+## Current messaging status
+
+The app can list authenticated conversations and create a direct conversation by public username. The current new-chat flow does not yet meet the planned phone-number contact discovery requirement.
 
 The conversation screen deliberately does not send messages yet. The database stores opaque message envelopes only; an established, independently reviewed end-to-end encryption protocol must be integrated before enabling message composition or delivery. Do not send plaintext messages.
 
-## Database
+## Backend and database
 
-The dedicated project is TELEKHATBOOT in Frankfurt. The SQL migration is stored at `projects/telekhatboot/supabase/migrations/202611280001_initial_messaging_schema.sql`. RLS is enabled on all four public tables. Private trigger guards enforce blocking on conversation and message inserts.
+The app initializes the dedicated TELEKHATBOOT Supabase project with a client-side publishable key. Never place a Supabase secret/service-role key in the mobile app.
 
-Configure Supabase Auth email/password confirmation and redirect settings before public testing. Ensure the four required tables and RPC are exposed through the Data API as intended; do not disable RLS.
+The SQL migration at `projects/telekhatboot/supabase/migrations/202611280001_initial_messaging_schema.sql` is a schema artifact. Confirm the deployed database state before applying or modifying migrations. RLS and database authorization must remain enabled.
 
 ## Checks and Android test build
+
+From this directory:
 
 ```sh
 flutter pub get
@@ -32,4 +36,4 @@ flutter create --platforms=android --org com.telekhatboot .
 flutter build apk --release
 ```
 
-The GitHub Actions workflow runs analysis and widget tests, builds a release APK, and uploads it as the `telekhatboot-android-apk` artifact. The APK is a development test build, not a store-ready release.
+GitHub Actions runs these checks and uploads a development APK as the `telekhatboot-android-apk` artifact when the release build succeeds. A successful APK build does not mean the app is ready for public launch.
