@@ -28,6 +28,13 @@ pre,.item{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1627;border:
 <div class="chat-input"><textarea id="chatInput" maxlength="4000" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك للأخطبوط"></textarea><button id="chatSend">إرسال</button></div>
 <div class="hint" id="chatStatus">تحتاج إلى تسجيل دخول المدير أولاً. لا ترسل كلمات مرور أو مفاتيح سرية هنا.</div>
 </section>
+<section class="card">
+<h2>استوديو الوسائط — صور وفيديو 🎨</h2>
+<p class="muted">أنشئ صورة من وصفك ضمن الحصة اليومية المتاحة. الفيديو مسودة 5 ثوانٍ بدقة 720p وتكلفته التقديرية 0.025 دولار؛ لن يُرسل الطلب إلا بعد موافقتك في نافذة التأكيد.</p>
+<textarea id="mediaPrompt" maxlength="4000" placeholder="صف الصورة أو الفيديو الذي تريد إنشاءه..."></textarea>
+<div class="chat-input"><button id="generateImage" class="secondary">إنشاء صورة</button><button id="generateVideo">إنشاء فيديو</button></div>
+<div id="mediaStatus" class="muted" aria-live="polite"></div><div id="mediaResult"></div>
+</section>
 <section class="card"><h2>حالة تكامل المشاريع</h2><p class="muted">تميّز بين المسارات المنفذة برمجياً والاتصال الخارجي الذي لم يجتز اختباراً حياً بعد.</p><button class="secondary" id="integrationRefresh">فحص التكاملات</button><div id="integrations" class="muted">اضغط فحص التكاملات بعد الاتصال.</div></section>\n<section class="grid">
 <div class="card"><h2>أذرع المنظومة</h2><p class="muted">استعراض التطبيقات المسجلة في النواة.</p><button class="secondary" id="refresh">تحديث الأذرع</button><div id="arms" class="muted">لم يتم تحميل البيانات.</div></div>
 <div class="card"><h2>تسجيل ذراع جديدة</h2><input id="armName" placeholder="اسم التطبيق"><input id="armUrl" placeholder="رابط API مثل https://app.example/api"><input id="armCaps" placeholder="القدرات مفصولة بفواصل"><button id="register">إرسال طلب تسجيل</button><div id="registerResult" class="muted"></div></div>
@@ -96,6 +103,23 @@ async function sendChat(){
  }finally{$('chatSend').disabled=false;input.focus()}
 }
 $('chatSend').onclick=sendChat;
+async function generateMedia(kind){
+ const prompt=$('mediaPrompt').value.trim();
+ if(!prompt){show('mediaStatus','اكتب وصفاً أولاً.');return}
+ let confirmPaid=false;
+ if(kind==='video'){confirmPaid=confirm('إنشاء فيديو مسودة 5 ثوانٍ بدقة 720p. التكلفة التقديرية 0.025 دولار. هل توافق على تكلفة هذا الطلب؟');if(!confirmPaid)return}
+ $('generateImage').disabled=true;$('generateVideo').disabled=true;
+ show('mediaStatus',kind==='image'?'جارٍ إنشاء الصورة...':'جارٍ إنشاء الفيديو...');$('mediaResult').replaceChildren();
+ try{
+  const data=await api(kind==='image'?'/v1/media/image':'/v1/media/video','POST',{prompt,confirm_paid:confirmPaid});
+  if(kind==='image'&&data.dataUri){const img=document.createElement('img');img.src=data.dataUri;img.alt='Generated image';img.style.maxWidth='100%';img.style.borderRadius='12px';$('mediaResult').append(img);show('mediaStatus','تم إنشاء الصورة بواسطة Cloudflare FLUX.')}
+  else if(kind==='video'&&data.videoUrl){const video=document.createElement('video');video.src=data.videoUrl;video.controls=true;video.playsInline=true;video.style.maxWidth='100%';video.style.borderRadius='12px';$('mediaResult').append(video);const link=document.createElement('a');link.href=data.videoUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح / حفظ الفيديو';$('mediaResult').append(link);show('mediaStatus','تم إنشاء الفيديو. التكلفة التقديرية 0.025 دولار.')}
+  else throw new Error('لم تصل نتيجة صالحة.');
+ }catch(e){show('mediaStatus','تعذر التنفيذ: '+e.message)}
+ finally{$('generateImage').disabled=false;$('generateVideo').disabled=false}
+}
+$('generateImage').onclick=()=>generateMedia('image');
+$('generateVideo').onclick=()=>generateMedia('video');
 $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 $('integrationRefresh').onclick=()=>loadIntegrations().catch(e=>show('integrations',e.message));
 $('refresh').onclick=()=>loadArms().catch(e=>show('arms',e.message));
