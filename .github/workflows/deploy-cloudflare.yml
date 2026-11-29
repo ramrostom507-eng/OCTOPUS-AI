@@ -54,11 +54,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
-          preCommands: |
-            echo "$OCTOPUS_API_TOKEN" | npx wrangler secret put OCTOPUS_API_TOKEN
-            if [[ -n "$CHATMALIK_BRAIN_TOKEN" ]]; then
-              echo "$CHATMALIK_BRAIN_TOKEN" | npx wrangler secret put CHATMALIK_BRAIN_TOKEN
-            else
-              echo "CHATMALIK_BRAIN_TOKEN is not configured yet; ChatMALIK routing will remain on local fallback."
-            fi
+          preCommands: >-
+            echo "$OCTOPUS_API_TOKEN" | npx wrangler secret put OCTOPUS_API_TOKEN &&
+            if [ -n "$CHATMALIK_BRAIN_TOKEN" ]; then echo "$CHATMALIK_BRAIN_TOKEN" | npx wrangler secret put CHATMALIK_BRAIN_TOKEN; else echo "CHATMALIK_BRAIN_TOKEN is not configured; using local fallback."; fi &&
             npx wrangler d1 migrations apply octopus-core-db --remote
