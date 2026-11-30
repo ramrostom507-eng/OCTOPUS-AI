@@ -1,8 +1,8 @@
 // The stable Flutter SDK currently marks this Material import deprecated.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
@@ -85,7 +85,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<AuthState>(
+    return StreamBuilder<firebase_auth.User?>(
       stream: backend.authChanges,
       builder: (context, snapshot) {
         if (backend.currentUser != null) {
@@ -167,15 +167,15 @@ class _AuthScreenState extends State<AuthScreen> {
         return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
       case AuthErrorKind.smsNotConfigured:
         return t(
-          'خدمة رسائل SMS غير مفعّلة حالياً. يجب تفعيل مزوّد الرسائل في إعدادات Supabase.',
-          'SMS delivery is not configured. Enable a phone/SMS provider in Supabase Auth.',
-          'L’envoi SMS n’est pas configuré. Activez un fournisseur SMS dans Supabase Auth.',
+          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Firebase.',
+          'Phone verification is not enabled in the Firebase project.',
+          'La vérification par téléphone n’est pas activée dans le projet Firebase.',
         );
       case AuthErrorKind.smsSendFailed:
         return t(
-          'تعذر إرسال الرسالة من مزوّد SMS. تحقق من إعدادات المزوّد ومن صحة الرقم.',
-          'The SMS provider could not send the message. Check the provider settings and the number.',
-          'Le fournisseur SMS n’a pas pu envoyer le message. Vérifiez ses réglages et le numéro.',
+          'تعذر على Firebase إرسال رمز التحقق. تحقق من إعدادات الهاتف والرقم.',
+          'Firebase could not send the verification code. Check phone settings and the number.',
+          'Firebase n’a pas pu envoyer le code. Vérifiez les paramètres et le numéro.',
         );
       case AuthErrorKind.rateLimited:
         return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
