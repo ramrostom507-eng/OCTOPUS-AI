@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -159,10 +158,9 @@ class TelekhatbootBackend {
     final user = response.user ?? auth.currentUser;
     if (user == null) throw StateError('Firebase sign-in returned no user');
 
-    // The callable is safe: it can grant only the basic authenticated role,
-    // never an admin role. It uses Firebase Admin SDK on the server.
-    await FirebaseFunctions.instance.httpsCallable('ensureSupabaseRole').call();
-    // Refresh to receive the authenticated role custom claim before Supabase.
+    // Refresh the Firebase ID token before sending it to Supabase.
+    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
+    // restricts it to this Firebase project and this token's UID.
     await user.getIdToken(true);
     final cleanName = displayName.trim();
     if (cleanName.isEmpty || cleanName.length > 80) {
