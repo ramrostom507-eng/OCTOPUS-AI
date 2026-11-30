@@ -40,7 +40,9 @@ Arabic (RTL), English, French. The architecture must allow additional locales wi
 - [Implementation backlog](IMPLEMENTATION-BACKLOG.md)
 - [Security and privacy baseline](SECURITY-AND-PRIVACY-BASELINE.md)
 - [OpenAPI contract](api/openapi.yaml)
-- [Supabase schema draft](supabase/migrations/202611280001_initial_messaging_schema.sql)
+- [Original Supabase schema migration](supabase/migrations/202611280001_initial_messaging_schema.sql)
+- [Firebase UID migration](supabase/migrations/202611300001_firebase_phone_identity.sql)
+- [Firebase Auth setup](firebase/README.md)
 - [Database RLS tests (pgTAP)](supabase/tests/database/rls_security.test.sql)
 - [Flutter mobile starter](../../apps/telekhatboot/mobile/README.md)
 
@@ -50,6 +52,7 @@ Supabase changed the default exposure behavior: newly created public tables are 
 ## Verified delivery state
 - Flutter mobile starter UI exists with Arabic, English and French language switching.
 - Flutter analyzer and three widget tests passed in GitHub Actions run [46171820900](https://github.com/ramrostom507-eng/OCTOPUS-AI/actions/runs/46171820900).
-- Initial Supabase schema and pgTAP security tests are draft artifacts only; they have **not** been run against a database or deployed.
+- The original Supabase schema was applied, then the Firebase UID identity migration was successfully applied on 2026-11-30. Tables were verified empty before conversion; pgTAP tests remain unrun.
 - API contract is documentation only; there is no live API endpoint.
-- No production authentication, message delivery, end-to-end encryption, calls, push notifications, or public deployment exists yet.
+- Firebase Auth source integration and Supabase third-party JWT plumbing are committed. Firebase Phone provider enablement, the Firebase custom-claim Cloud Function deployment, Supabase Third-Party Auth confirmation, and Android CI verification are still required before live sign-in can be declared operational.
+- Message delivery, end-to-end encryption, calls, push notifications, and public deployment are not implemented.
