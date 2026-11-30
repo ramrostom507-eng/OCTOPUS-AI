@@ -81,6 +81,8 @@ jobs:
                   old.unlink()
           print("Firebase Android package configured: com.telekhatboot.mobile")
           PY
+      - name: Print Android signing fingerprints for Firebase Phone Auth
+        run: cd android && ./gradlew signingReport
       - name: Ensure INTERNET permission in the release manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
