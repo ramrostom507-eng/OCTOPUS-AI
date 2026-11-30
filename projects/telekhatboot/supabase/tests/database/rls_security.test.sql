@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 insert into public.profiles (id, username, display_name)
 values
@@ -37,9 +37,9 @@ select is(
   'Firebase UID is stored as the profile primary key'
 );
 
-set local role authenticated;
+set local role anon;
 select set_config('request.jwt.claims',
-  '{"sub":"firebase_uid_000000000001","role":"authenticated","iss":"https://securetoken.google.com/telekhatboot","aud":"telekhatboot"}',
+  '{"sub":"firebase_uid_000000000001","iss":"https://securetoken.google.com/telekhatboot","aud":"telekhatboot"}',
   true);
 
 select is(
@@ -95,6 +95,13 @@ select throws_ok(
   $$select public.create_direct_conversation('firebase_uid_000000000003')$$,
   '42501', 'conversation unavailable',
   'a blocked user cannot create a direct conversation'
+);
+
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select is(
+  (select count(*)::integer from public.conversations),
+  0,
+  'a public anon request without a verified Firebase JWT sees no rows'
 );
 
 select * from finish();
