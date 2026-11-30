@@ -52,7 +52,7 @@ Supabase changed the default exposure behavior: newly created public tables are 
 ## Verified delivery state
 - Flutter mobile starter UI exists with Arabic, English and French language switching.
 - Flutter analyzer and three widget tests passed in GitHub Actions run [46171820900](https://github.com/ramrostom507-eng/OCTOPUS-AI/actions/runs/46171820900).
-- The original Supabase schema was applied, then the Firebase UID identity migration was successfully applied on 2026-11-30. Tables were verified empty before conversion; pgTAP tests remain unrun.
+- The original Supabase schema was applied, then Firebase UID and strict Firebase-JWT RLS migrations were successfully applied on 2026-11-30. Tables were verified empty before conversion; pgTAP tests remain unrun.
 - API contract is documentation only; there is no live API endpoint.
-- Firebase Auth source integration and Supabase third-party JWT plumbing are committed. Firebase Phone provider enablement, the Firebase custom-claim Cloud Function deployment, Supabase Third-Party Auth confirmation, and Android CI verification are still required before live sign-in can be declared operational.
+- Firebase Auth source integration and Supabase third-party JWT/RLS plumbing are committed. Firebase Phone provider enablement, Supabase Third-Party Auth confirmation, Android signing fingerprints, Data API exposure and Android CI verification are still required before live sign-in can be declared operational. No paid Cloud Functions deployment is required.
 - Message delivery, end-to-end encryption, calls, push notifications, and public deployment are not implemented.
