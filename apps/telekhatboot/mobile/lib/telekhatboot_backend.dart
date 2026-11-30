@@ -77,7 +77,8 @@ AuthErrorKind classifyAuthError(Object error) {
     'timeoutexception', 'handshakeexception', 'network-request-failed'])) {
     return AuthErrorKind.network;
   }
-  if (has(['operation-not-allowed', 'phone_number_not_enabled'])) {
+  if (has(['operation-not-allowed', 'phone_number_not_enabled',
+    'phone_provider_disabled', 'unsupported phone provider'])) {
     return AuthErrorKind.smsNotConfigured;
   }
   if (has(['invalid-phone-number', 'invalid_phone', 'use international format'])) {
@@ -86,10 +87,12 @@ AuthErrorKind classifyAuthError(Object error) {
   if (has(['too-many-requests', 'quota-exceeded', 'rate limit'])) {
     return AuthErrorKind.rateLimited;
   }
-  if (has(['invalid-verification-code', 'session-expired', 'code-expired'])) {
+  if (has(['invalid-verification-code', 'session-expired', 'code-expired',
+    'token has expired', 'token is invalid'])) {
     return AuthErrorKind.badCode;
   }
-  if (has(['captcha-check-failed', 'app-not-authorized', 'internal-error'])) {
+  if (has(['captcha-check-failed', 'app-not-authorized', 'internal-error',
+    'sms_send_failed', 'error sending confirmation otp'])) {
     return AuthErrorKind.smsSendFailed;
   }
   return AuthErrorKind.unknown;
