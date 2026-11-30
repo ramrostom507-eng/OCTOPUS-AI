@@ -18,6 +18,7 @@ drop policy if exists "participants send opaque envelopes" on public.messages;
 
 alter table public.profiles drop constraint if exists profiles_id_fkey;
 alter table public.conversations drop constraint if exists conversations_check;
+alter table public.user_blocks drop constraint if exists user_blocks_check;
 alter table public.conversations drop constraint if exists conversations_user_low_fkey;
 alter table public.conversations drop constraint if exists conversations_user_high_fkey;
 alter table public.user_blocks drop constraint if exists user_blocks_blocker_id_fkey;
@@ -33,6 +34,8 @@ alter table public.messages alter column sender_id type text using sender_id::te
 
 alter table public.conversations
   add constraint conversations_check check (user_low < user_high);
+alter table public.user_blocks
+  add constraint user_blocks_check check (blocker_id <> blocked_id);
 alter table public.conversations
   add constraint conversations_user_low_fkey
   foreign key (user_low) references public.profiles(id) on delete cascade;
