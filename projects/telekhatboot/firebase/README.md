@@ -18,7 +18,7 @@ No Firebase Cloud Functions or paid custom-claims service is required for this d
 
 1. Open [Firebase Authentication providers](https://console.firebase.google.com/project/telekhatboot/authentication/providers) and enable Phone.
 2. Review the SMS region policy and allow the countries TELEKHATBOOT will serve.
-3. Add the Android SHA-1 and SHA-256 fingerprints for the APK signing certificate.
+3. Add the Android SHA-1 and SHA-256 fingerprints printed by the GitHub Actions step **Print Android signing fingerprints for Firebase Phone Auth**.
 4. Confirm the Android app registered in Firebase uses exactly \`com.telekhatboot.mobile\`.
 
 ## One-time Supabase Console setup
