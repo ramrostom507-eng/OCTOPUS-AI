@@ -89,13 +89,31 @@ jobs:
           grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$f"
           grep -n 'android.permission.INTERNET' "$f"
       - name: Build release APK
+        id: release_apk
+        continue-on-error: true
         run: |
           BUILD_NUMBER=$(( GITHUB_RUN_NUMBER > 51 ? GITHUB_RUN_NUMBER : 51 ))
           echo "Using build number $BUILD_NUMBER"
           flutter build apk --release --build-number="$BUILD_NUMBER"
-      - name: Upload APK
+      - name: Build installable debug APK if release build fails
+        if: steps.release_apk.outcome == 'failure'
+        run: |
+          BUILD_NUMBER=$(( GITHUB_RUN_NUMBER > 51 ? GITHUB_RUN_NUMBER : 51 ))
+          flutter build apk --debug --build-number="$BUILD_NUMBER"
+      - name: Upload release APK
+        if: steps.release_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: telekhatboot-android-apk
           path: apps/telekhatboot/mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+      - name: Upload debug APK fallback
+        if: steps.release_apk.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telekhatboot-android-apk-debug
+          path: apps/telekhatboot/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Fail job when release build fails
+        if: steps.release_apk.outcome == 'failure'
+        run: echo "Release APK build failed; an installable debug APK was uploaded as fallback." && exit 1
