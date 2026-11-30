@@ -193,12 +193,21 @@ class TelekhatbootBackend {
     if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(normalized)) {
       throw ArgumentError.value(username, 'username');
     }
-    final result = await client.rpc('search_profile_by_username',
-      params: {'search_username': normalized});
-    final List<dynamic> rows = result is List
-        ? result : (result == null ? <dynamic>[] : <dynamic>[result]);
-    if (rows.isEmpty) throw StateError('User not found');
-    return Map<String, dynamic>.from(rows.first as Map);
+    try {
+      final result = await client.rpc('search_profile_by_username',
+        params: {'search_username': normalized});
+      final List<dynamic> rows = result is List
+          ? result : (result == null ? <dynamic>[] : <dynamic>[result]);
+      if (rows.isEmpty) throw StateError('User not found');
+      return Map<String, dynamic>.from(rows.first as Map);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+    }
+    final row = await client.from('profiles')
+      .select('id, username, display_name, preferred_locale, avatar_url')
+      .eq('username', normalized).maybeSingle();
+    if (row == null) throw StateError('User not found');
+    return row;
   }
 
   Future<Map<String, dynamic>> createDirectConversation(String otherUserId) async {
