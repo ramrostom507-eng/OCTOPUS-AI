@@ -7,15 +7,19 @@ on:
       - "project/telekhatboot-foundation"
     paths:
       - "apps/telekhatboot/mobile/**"
+      - "projects/telekhatboot/firebase/**"
+      - "projects/telekhatboot/supabase/**"
       - ".github/workflows/telekhatboot-mobile.yml"
   pull_request:
     paths:
       - "apps/telekhatboot/mobile/**"
+      - "projects/telekhatboot/firebase/**"
+      - "projects/telekhatboot/supabase/**"
       - ".github/workflows/telekhatboot-mobile.yml"
   workflow_dispatch:
 
 concurrency:
-  group: telekhatboot-mobile-${{ github.ref }}
+  group: telekhatboot-mobile-\${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -34,11 +38,49 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # Errors and warnings fail the build; info-level lints are reported only.
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Generate Android project files
-        run: flutter create --platforms=android --org com.telekhatboot .
+      - name: Generate Android project files with Firebase package ID
+        run: flutter create --platforms=android --org com.telekhatboot --project-name mobile .
+      - name: Configure Firebase Android app
+        run: |
+          set -euo pipefail
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          settings = Path("android/settings.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
+          if not settings.exists() or not app.exists():
+              raise SystemExit("Expected Flutter Kotlin Gradle files were not generated")
+          s = settings.read_text()
+          plugin = '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
+          if "com.google.gms.google-services" not in s:
+              s = s.replace("plugins {\n", "plugins {\n" + plugin, 1)
+          settings.write_text(s)
+          a = app.read_text()
+          if 'id("com.google.gms.google-services")' not in a:
+              a = a.replace("plugins {\n", 'plugins {\n    id("com.google.gms.google-services")\n', 1)
+          a = re.sub(r'applicationId\s*=\s*"[^"]+"',
+                     'applicationId = "com.telekhatboot.mobile"', a, count=1)
+          a = re.sub(r'namespace\s*=\s*"[^"]+"',
+                     'namespace = "com.telekhatboot.mobile"', a, count=1)
+          app.write_text(a)
+          activity = Path("android/app/src/main/kotlin/com/telekhatboot/mobile/MainActivity.kt")
+          if not activity.exists():
+              candidates = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+              if len(candidates) != 1:
+                  raise SystemExit("Could not locate generated MainActivity.kt")
+              old = candidates[0]
+              activity.parent.mkdir(parents=True, exist_ok=True)
+              activity.write_text(old.read_text().replace(
+                  "package com.telekhatboot.telekhatboot",
+                  "package com.telekhatboot.mobile"))
+              if old != activity:
+                  old.unlink()
+          print("Firebase Android package configured: com.telekhatboot.mobile")
+          PY
       - name: Ensure INTERNET permission in the release manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
@@ -46,7 +88,6 @@ jobs:
           grep -n 'android.permission.INTERNET' "$f"
       - name: Build release APK
         run: |
-          # Never go below the V51 baseline; always increase with each run.
           BUILD_NUMBER=$(( GITHUB_RUN_NUMBER > 51 ? GITHUB_RUN_NUMBER : 51 ))
           echo "Using build number $BUILD_NUMBER"
           flutter build apk --release --build-number="$BUILD_NUMBER"
