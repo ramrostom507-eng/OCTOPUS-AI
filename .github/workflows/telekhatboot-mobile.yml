@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: telekhatboot-mobile-\${{ github.ref }}
+  group: telekhatboot-mobile-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
