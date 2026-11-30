@@ -84,7 +84,8 @@ AuthErrorKind classifyAuthError(Object error) {
   if (has(['invalid-phone-number', 'invalid_phone', 'use international format'])) {
     return AuthErrorKind.invalidPhone;
   }
-  if (has(['too-many-requests', 'quota-exceeded', 'rate limit'])) {
+  if (has(['too-many-requests', 'quota-exceeded', 'rate limit',
+    'over_sms_send_rate_limit', 'sms_send_rate_limit'])) {
     return AuthErrorKind.rateLimited;
   }
   if (has(['invalid-verification-code', 'session-expired', 'code-expired',
