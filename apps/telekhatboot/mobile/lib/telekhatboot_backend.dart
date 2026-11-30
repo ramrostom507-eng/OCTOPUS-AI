@@ -170,7 +170,7 @@ class TelekhatbootBackend {
     if (existing == null) {
       await client.from('profiles').insert({
         'id': user.uid,
-        'username': 'u\${user.uid}',
+        'username': 'u${user.uid}',
         'display_name': cleanName,
         'preferred_locale': 'ar',
       });
