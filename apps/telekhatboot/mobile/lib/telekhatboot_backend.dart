@@ -261,7 +261,7 @@ class TelekhatbootBackend {
     if (currentId == null) throw StateError('Authentication required');
     await client.from('user_blocks').upsert({
       'blocker_id': currentId, 'blocked_id': userId,
-    });
+    }, ignoreDuplicates: true);
   }
 
   Future<void> unblockUser(String userId) async {
