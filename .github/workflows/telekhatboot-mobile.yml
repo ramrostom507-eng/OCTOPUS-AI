@@ -41,7 +41,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Generate Android project files with Firebase package ID
-        run: flutter create --platforms=android --org com.telekhatboot --project-name mobile .
+        run: flutter create --platforms=android --org com.telekhatboot --project-name telekhatboot .
       - name: Configure Firebase Android app
         run: |
           set -euo pipefail
