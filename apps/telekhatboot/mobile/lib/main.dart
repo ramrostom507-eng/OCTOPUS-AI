@@ -366,7 +366,7 @@ class _LiveInboxState extends State<LiveInbox> {
               Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                 style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
-              Text(user?.phone ?? '', style: const TextStyle(color: Colors.white70)),
+              Text(user?.phoneNumber ?? '', style: const TextStyle(color: Colors.white70)),
             ]),
           ),
           Padding(
@@ -389,7 +389,7 @@ class _LiveInboxState extends State<LiveInbox> {
                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                   itemBuilder: (context, index) {
                     final row = rows[index];
-                    final me = user!.id;
+                    final me = user!.uid;
                     final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
                     return FutureBuilder<Map<String, dynamic>>(
                       future: _profileFor(peerId),
