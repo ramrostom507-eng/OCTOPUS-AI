@@ -1,4 +1,4 @@
-# TELEKHATBOOT Product Requirements — v1.0
+# WATEELGRAM Product Requirements — v1.0
 
 ## 1. Vision
 A global messaging and communication platform that removes language barriers while protecting private communication.
