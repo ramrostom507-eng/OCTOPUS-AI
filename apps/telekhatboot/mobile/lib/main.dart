@@ -59,7 +59,7 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
     final isArabic = _locale.languageCode == 'ar';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TELEKHATBOOT',
+      title: 'WATEELGRAM',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -196,7 +196,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WATEELGRAM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [_LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged)],
       ),
       body: Center(
@@ -220,7 +220,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 14),
                   IntlPhoneField(
-                    // TELEKHATBOOT's first-use default is Syria; users can still choose any country.
+                    // WATEELGRAM's first-use default is Syria; users can still choose any country.
                     // A UK device locale must not silently turn a Syrian number into a +44 number.
                     initialCountryCode: 'SY',
                     disableLengthCheck: true,
@@ -346,7 +346,7 @@ class _LiveInboxState extends State<LiveInbox> {
     final user = widget.backend.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WATEELGRAM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           _LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged),
           IconButton(tooltip: t('تسجيل الخروج', 'Sign out', 'Déconnexion'), onPressed: _signOut, icon: const Icon(Icons.logout)),
@@ -466,7 +466,7 @@ class InboxScreen extends StatelessWidget {
       _ChatPreview(name: t('أحمد', 'Ahmed', 'Ahmed'), message: t('شكراً لك', 'Thank you', 'Merci'), time: t('أمس', 'Yesterday', 'Hier'), initials: 'A'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('TELEKHATBOOT'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
+      appBar: AppBar(title: const Text('WATEELGRAM'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
       body: Column(children: [
         Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(16), width: double.infinity,
           decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF2457D6), Color(0xFF5938B8)]), borderRadius: BorderRadius.circular(20)),
