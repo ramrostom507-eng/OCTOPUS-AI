@@ -1,4 +1,4 @@
-# TELEKHATBOOT Security and Privacy Baseline
+# WATEELGRAM Security and Privacy Baseline
 
 Status: design baseline only. No production service, cryptographic protocol, or security audit is in place.
 
