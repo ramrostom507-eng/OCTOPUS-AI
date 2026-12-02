@@ -1,4 +1,4 @@
-# TELEKHATBOOT web test platform
+# WATEELGRAM web test platform
 
 This is a lightweight browser-based test page for Firebase Phone Authentication. It is separate from the Flutter mobile app and uses the existing Firebase project `telekhatboot`.
 
@@ -25,6 +25,6 @@ In Firebase Console for project `telekhatboot`:
 The browser Firebase config contains only the project's public API key and identifiers. Never add a service-account key or Supabase service-role key to this page.
 
 ## Current scope
-This page tests phone verification only. It does not create a TELEKHATBOOT messaging profile or send messages. After SMS verification is confirmed, the next integration step is to pass the Firebase ID token to the dedicated TELEKHATBOOT Supabase project and verify profile/session creation.
+This page tests phone verification only. It does not create a WATEELGRAM messaging profile or send messages. After SMS verification is confirmed, the next integration step is to pass the Firebase ID token to the dedicated WATEELGRAM Supabase project and verify profile/session creation.
 
 SMS delivery has not been claimed as working until a real device test succeeds.
