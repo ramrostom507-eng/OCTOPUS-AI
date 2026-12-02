@@ -1,9 +1,10 @@
-name: TELEKHATBOOT web test platform
+name: WATEELGRAM web test platform
 
 on:
   push:
     branches:
       - project/telekhatboot-foundation
+      - feature/wateelgram-rebuild
     paths:
       - "apps/telekhatboot/web/**"
       - ".github/workflows/telekhatboot-web.yml"
