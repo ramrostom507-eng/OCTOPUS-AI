@@ -1,30 +1,43 @@
-# WATEELGRAM web test platform
+# Wateelgram browser beta
 
-This is a lightweight browser-based test page for Firebase Phone Authentication. It is separate from the Flutter mobile app and uses the existing Firebase project `telekhatboot`.
+This is the first browser-based test platform for Wateelgram. It is intentionally being built before the mobile app is prepared for store publication.
 
-## What it tests
-- International phone number entry.
-- Firebase web Phone Auth and reCAPTCHA challenge.
-- SMS OTP delivery and code verification.
-- Browser session persistence and signed-in phone display.
-- Arabic, English and French interface.
+## Current scope
+
+- Responsive Arabic, English and French web interface.
+- Firebase Phone Authentication with SMS OTP and reCAPTCHA.
+- Firebase ID token passed to the dedicated Supabase project.
+- Create/read the user's profile.
+- Search for another user by username.
+- Create and list one-to-one conversations.
+- Read message-envelope metadata and subscribe to new message rows in Realtime.
+
+## Deliberately disabled
+
+Sending message content is disabled. The project does not yet contain a reviewed end-to-end encryption protocol or a safe key-exchange/multi-device design. The browser must not send plaintext private messages or claim E2EE. This beta is for validating registration, account/profile creation, user discovery, conversation creation and the basic browser experience.
 
 ## Deployment
-The GitHub Actions workflow `.github/workflows/telekhatboot-web.yml` publishes this directory to GitHub Pages when changes are pushed to `project/telekhatboot-foundation`.
 
-Expected URL after a successful Pages deployment:
+The GitHub Actions workflow `.github/workflows/telekhatboot-web.yml` deploys this directory to GitHub Pages when a commit is pushed to `feature/wateelgram-rebuild`.
+
+Expected URL after a successful deployment:
 
 `https://ramrostom507-eng.github.io/OCTOPUS-AI/`
 
-## Firebase setup required once
-In Firebase Console for project `telekhatboot`:
-1. Enable **Authentication → Sign-in method → Phone**.
-2. Add the exact published GitHub Pages hostname `ramrostom507-eng.github.io` to **Authentication → Settings → Authorized domains**.
-3. Ensure SMS region policy allows the test destination country.
+## Required one-time console configuration
 
-The browser Firebase config contains only the project's public API key and identifiers. Never add a service-account key or Supabase service-role key to this page.
+1. In Firebase project `telekhatboot`, enable **Authentication → Sign-in method → Phone**.
+2. Add `ramrostom507-eng.github.io` to Firebase Authentication **Authorized domains**.
+3. Review the SMS region policy and enable the countries used by testers. SMS quotas and charges may apply.
+4. In Supabase project `szzoempldrnhwtgjmtgi`, configure Firebase under **Authentication → Third-Party Auth** with project ID `telekhatboot`.
+5. Ensure the `public` tables `profiles`, `conversations`, and `messages` are exposed through Supabase Data API settings, with RLS enabled. Never expose a service-role key in the browser.
 
-## Current scope
-This page tests phone verification only. It does not create a WATEELGRAM messaging profile or send messages. After SMS verification is confirmed, the next integration step is to pass the Firebase ID token to the dedicated WATEELGRAM Supabase project and verify profile/session creation.
+The browser uses only the Firebase web configuration and Supabase publishable key. These are client-side identifiers, not service-role secrets. The Supabase database and RLS must be configured correctly before real accounts can access it.
 
-SMS delivery has not been claimed as working until a real device test succeeds.
+## Test with two accounts
+
+Use two separate phone numbers and two separate browser sessions/devices. Sign in with account A, note its generated username, then sign in with account B in another browser and search for A's username. Create the conversation and verify it appears in both inboxes. Message sending remains disabled until secure encryption is implemented.
+
+## Release status
+
+This is a private-in-practice early beta but GitHub Pages may be publicly reachable. Do not enter sensitive personal data. No production readiness, audited E2EE, or successful SMS delivery is claimed until tested.
