@@ -1,4 +1,4 @@
-# TELEKHATBOOT | تليخطابوط
+# WATEELGRAM | واتيلغرام
 
 Global multilingual messaging and calling product in the OCTOPUS ecosystem.
 
