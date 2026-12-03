@@ -27,7 +27,7 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Implement health and language registry endpoints.
 - [x] Implement validated text-translation API contract.
 - [x] Add provider adapter interface and safe unconfigured-provider behavior.
-- [x] Add configurable LibreTranslate-compatible provider adapter (not yet configured).
+- [x] Add configurable LibreTranslate-compatible and DeepL provider adapters (credentials not yet configured).
 - [x] Add automated API tests for web client, health, language registry, validation, and provider routing.
 - [x] Add GitHub Actions test/build workflow.
 
@@ -80,3 +80,8 @@ The migration `202612030002_translation_job_idempotency.sql` is based on a read-
 
 - Split provider execution failures from usage-commit failures. Provider failures release the reservation best-effort. If the usage-completion RPC fails or times out, the API now returns `USAGE_COMMIT_OUTCOME_UNCERTAIN` and deliberately does **not** release quota, because the database may already have committed before the response was lost. This prevents a possible double refund. A regression test verifies that no release occurs on an uncertain commit.
 - Rebuilt the OpenAPI document as a single valid YAML structure after detecting duplicated/corrupted path content. The contract now documents the idempotency header and uncertain commit response.
+
+
+## Provider expansion — 2026-12-03
+
+Added a DeepL adapter alongside LibreTranslate. Provider selection is explicit through `WATEEL_TRANSLATION_PROVIDER=deepl`; the key is read only from `WATEEL_DEEPL_API_KEY`, and the Free/Pro endpoint is selected from the key suffix unless `WATEEL_DEEPL_API_URL` is explicitly supplied. No provider is selected or activated by default, and no credentials were added to the repository. Adapter tests cover response mapping, authorization header handling, Free endpoint selection, and missing-credential behavior.
