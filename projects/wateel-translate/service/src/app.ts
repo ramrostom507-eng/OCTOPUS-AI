@@ -39,9 +39,30 @@ export function buildApp(provider:TextTranslationProvider=new UnconfiguredTransl
  app.post("/v1/translations/text",async(request,reply)=>{
   const parsed=translationSchema.safeParse(request.body);
   if(!parsed.success)return reply.code(400).send({error:"INVALID_TRANSLATION_REQUEST",details:parsed.error.flatten()});
-  if(!provider.configured)return reply.code(503).send({error:"TRANSLATION_PROVIDER_NOT_CONFIGURED",message:"The API is running, but no translation provider has been configured."});
-  try{return {status:"completed",...await provider.translateText(parsed.data)};}
-  catch{request.log.error("Translation provider request failed");return reply.code(502).send({error:"TRANSLATION_PROVIDER_ERROR",message:"The translation provider could not complete this request."});}
+  if(!identity)return reply.code(503).send({error:"IDENTITY_NOT_CONFIGURED"});
+  const secret=bearerToken(request.headers.authorization);
+  if(!secret)return reply.code(401).send({error:"API_KEY_REQUIRED"});
+  let key;
+  try{key=await identity.validateApiKey(secret);}catch{request.log.error("API key validation failed");return reply.code(502).send({error:"API_KEY_VALIDATION_FAILED"});}
+  if(!key)return reply.code(401).send({error:"INVALID_API_KEY"});
+  if(!key.scopes.includes("translations:write"))return reply.code(403).send({error:"INSUFFICIENT_API_KEY_SCOPE"});
+  if(!provider.configured)return reply.code(503).send({error:"TRANSLATION_PROVIDER_NOT_CONFIGURED",message:"No translation provider has been configured."});
+  let job;
+  try{job=await identity.startTranslationJob(key,parsed.data.text,parsed.data.targetLanguage,parsed.data.sourceLanguage);}
+  catch{request.log.error("Translation job creation failed");return reply.code(502).send({error:"TRANSLATION_JOB_CREATE_FAILED"});}
+  let reserved=false;
+  try{reserved=await identity.reserveTranslationQuota(job);}catch{await identity.failTranslationJob(job,"QUOTA_RESERVATION_FAILED").catch(()=>undefined);request.log.error("Quota reservation failed");return reply.code(502).send({error:"QUOTA_RESERVATION_FAILED"});}
+  if(!reserved){await identity.failTranslationJob(job,"QUOTA_NOT_AVAILABLE").catch(()=>undefined);return reply.code(429).send({error:"QUOTA_NOT_AVAILABLE",message:"This API key has no active translation quota. Configure a plan before using the translation API."});}
+  try{
+    const result=await provider.translateText(parsed.data);
+    await identity.completeTranslationJob(job,result.provider,result.translatedText);
+    return {status:"completed",...result,usage:{units:job.units,unit:"characters"}};
+  }catch{
+    await identity.releaseTranslationQuota(job).catch(()=>undefined);
+    await identity.failTranslationJob(job,"TRANSLATION_OR_METERING_FAILED").catch(()=>undefined);
+    request.log.error("Translation or usage commit failed");
+    return reply.code(502).send({error:"TRANSLATION_OR_METERING_FAILED",message:"The translation could not be completed and its quota reservation was released where possible."});
+  }
  });
  return app;
 }
