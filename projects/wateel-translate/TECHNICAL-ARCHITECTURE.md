@@ -2,7 +2,7 @@
 
 ## 1. Architectural decision
 
-Wateel Translate is an independent product connected to OCTOPUS-AI through a narrow control-plane integration. The product data plane must remain available if OCTOPUS-AI is offline.
+Wateel Translate is an independently deployable product connected to OCTOPUS-AI through a narrow, optional control-plane integration. Its customer-facing data plane must remain available if OCTOPUS-AI is offline. Source code is currently maintained in this repository under `projects/wateel-translate/`, with a dedicated service package.
 
 ## 2. Logical components
 
@@ -17,22 +17,24 @@ Wateel Translate is an independent product connected to OCTOPUS-AI through a nar
 - **Identity and consent:** user accounts, client applications, scopes, consent records, and data retention preferences.
 - **Observability:** metrics, traces, redacted logs, provider health, and cost monitoring.
 
-## 3. Suggested technology baseline
+## 3. Initial technology baseline
 
-- Mobile: Flutter.
-- Web/admin: Next.js + TypeScript.
-- Backend: TypeScript with NestJS (modular monolith for MVP; extract services only when load/ownership requires it).
-- Primary database: PostgreSQL, owned by Wateel Translate.
-- Cache and short-lived coordination: Redis.
-- Object storage: S3-compatible private buckets with short-lived signed URLs.
-- Async jobs: queue abstraction (managed queue or Redis-backed queue initially).
-- Realtime media: WebRTC with a deployable SFU such as LiveKit; provider selection requires a separate cost/privacy review.
-- Observability: OpenTelemetry-compatible traces, metrics, and structured redacted logs.
-- Deployment: independently deployable containers/services; secrets managed by deployment platform, never committed to Git.
+- API: Node.js + TypeScript + Fastify in the isolated `service/` package.
+- Mobile: Flutter (planned).
+- Web/admin: Next.js + TypeScript (planned).
+- Primary database: dedicated Supabase project using PostgreSQL, owned by Wateel Translate (not connected yet).
+- Cache and short-lived coordination: Redis only if justified by measured workload.
+- Object storage: private bucket with short-lived signed URLs when file features are implemented.
+- Async jobs: queue abstraction for documents and batch media.
+- Realtime media: WebRTC with an SFU such as LiveKit; provider selection requires separate cost/privacy review.
+- Observability: structured redacted logs and metrics; never log translation content by default.
+- Deployment: independently deployable service; secrets managed by deployment platform, never committed to Git.
 
 ## 4. Provider abstraction
 
-Define internal interfaces rather than binding product APIs to a single provider:
+The API defines a `TextTranslationProvider` interface and a safe unconfigured default. The default does not fabricate translations: requests return HTTP 503 until an approved provider adapter and server-side credentials are configured.
+
+Planned provider interfaces:
 
 - TextTranslationProvider
 - SpeechRecognitionProvider
@@ -40,31 +42,33 @@ Define internal interfaces rather than binding product APIs to a single provider
 - OcrProvider
 - RealtimeTranslationProvider
 
-Each adapter declares supported languages/modalities, streaming support, data region, retention behavior, price model, timeout behavior, and health. Routing policy must be explicit and testable. Fallbacks must not silently change privacy or data-residency promises.
+Each adapter must declare supported languages/modalities, streaming support, data region, retention behavior, price model, timeout behavior, and health. Routing policy must be explicit and testable. Fallbacks must not silently change privacy or data-residency promises.
 
-## 5. API surface (initial proposal)
+## 5. Initial API surface
 
-Base path: `/v1`
+Implemented now:
 
-- `POST /translations/text`
-- `POST /translations/images`
-- `POST /translations/documents`
-- `GET /translation-jobs/{jobId}`
-- `POST /speech/transcriptions`
-- `POST /speech/sessions`
-- `POST /realtime/sessions`
-- `GET /languages`
-- `GET /usage`
-- `GET /health` (non-sensitive operational health)
+- `GET /health`
+- `GET /v1/languages`
+- `POST /v1/translations/text` (validated; returns 503 until a provider is configured)
+
+Planned:
+
+- `POST /v1/translations/images`
+- `POST /v1/translations/documents`
+- `GET /v1/translation-jobs/{jobId}`
+- `POST /v1/speech/transcriptions`
+- `POST /v1/speech/sessions`
+- `POST /v1/realtime/sessions`
+- `GET /v1/usage`
 - `GET /octopus/arm/health`
 - `GET /octopus/arm/manifest`
-- `POST /octopus/arm/execute` (only declared, allowlisted metadata/admin operations; never arbitrary content access)
 
-All client-facing endpoints require authentication, validation, quotas, and audit-safe request IDs. Long-running media/document operations return job IDs.
+All client-facing endpoints require authentication, validation, quotas, and audit-safe request IDs before production use. Long-running media/document operations should return job IDs.
 
 ## 6. Data ownership
 
-Wateel Translate owns its users, consent records, translation metadata, usage ledger, billing records, provider configuration, and any content explicitly retained by the user. It does not share a database with OCTOPUS-AI or Wateelgram.
+Wateel Translate owns its users, consent records, translation metadata, usage ledger, billing records, provider configuration, and any content explicitly retained by the user. It must not share a production database with OCTOPUS-AI or Wateelgram.
 
 Content retention is off by default where practical. Temporary content is deleted according to a documented TTL. User-saved history is a separate opt-in feature with deletion/export support.
 
@@ -80,4 +84,4 @@ Start with a modular monolith and separate worker processes. Keep API and jobs s
 
 ## 9. Architecture status
 
-This is a proposed design. Technology choices, providers, regions, service-level objectives, and hosting costs require validation before production commitments.
+The API scaffold is implemented; provider selection, authentication, Supabase schema, hosting region, deployment, service-level objectives, and hosting costs still require validation before production commitments.
