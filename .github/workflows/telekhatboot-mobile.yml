@@ -7,13 +7,11 @@ on:
       - "project/telekhatboot-foundation"
     paths:
       - "apps/telekhatboot/mobile/**"
-      - "projects/telekhatboot/firebase/**"
       - "projects/telekhatboot/supabase/**"
       - ".github/workflows/telekhatboot-mobile.yml"
   pull_request:
     paths:
       - "apps/telekhatboot/mobile/**"
-      - "projects/telekhatboot/firebase/**"
       - "projects/telekhatboot/supabase/**"
       - ".github/workflows/telekhatboot-mobile.yml"
   workflow_dispatch:
@@ -40,13 +38,11 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Generate Android project files with Firebase package ID
+      - name: Generate Android project files
         run: flutter create --platforms=android --org com.telekhatboot --project-name telekhatboot .
-      - name: Configure Firebase Android app
+      - name: Configure Android application ID
         run: |
           set -euo pipefail
-          mkdir -p android/app
-          cp firebase/google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -54,17 +50,10 @@ jobs:
           app = Path("android/app/build.gradle.kts")
           if not settings.exists() or not app.exists():
               raise SystemExit("Expected Flutter Kotlin Gradle files were not generated")
-          s = settings.read_text()
-          plugin = '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
-          if "com.google.gms.google-services" not in s:
-              s = s.replace("plugins {\n", "plugins {\n" + plugin, 1)
-          settings.write_text(s)
           a = app.read_text()
-          if 'id("com.google.gms.google-services")' not in a:
-              a = a.replace("plugins {\n", 'plugins {\n    id("com.google.gms.google-services")\n', 1)
-          a = re.sub(r'applicationId\s*=\s*"[^"]+"',
+          a = re.sub(r'applicationId\\s*=\\s*"[^"]+"',
                      'applicationId = "com.telekhatboot.mobile"', a, count=1)
-          a = re.sub(r'namespace\s*=\s*"[^"]+"',
+          a = re.sub(r'namespace\\s*=\\s*"[^"]+"',
                      'namespace = "com.telekhatboot.mobile"', a, count=1)
           app.write_text(a)
           activity = Path("android/app/src/main/kotlin/com/telekhatboot/mobile/MainActivity.kt")
@@ -79,34 +68,18 @@ jobs:
                   "package com.telekhatboot.mobile"))
               if old != activity:
                   old.unlink()
-          print("Firebase Android package configured: com.telekhatboot.mobile")
+          print("Android application ID configured: com.telekhatboot.mobile")
           PY
-      - name: Create deterministic CI debug signing key for Firebase Phone Auth
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias AndroidDebugKey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-      - name: Print Android signing fingerprints for Firebase Phone Auth
-        run: cd android && ./gradlew signingReport
       - name: Ensure INTERNET permission in the release manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$f"
+          grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\\n    <application|' "$f"
           grep -n 'android.permission.INTERNET' "$f"
       - name: Build release APK
         id: release_apk
         continue-on-error: true
         run: |
           BUILD_NUMBER=$(( GITHUB_RUN_NUMBER > 51 ? GITHUB_RUN_NUMBER : 51 ))
-          echo "Using build number $BUILD_NUMBER"
           flutter build apk --release --build-number="$BUILD_NUMBER"
       - name: Build installable debug APK if release build fails
         if: steps.release_apk.outcome == 'failure'
@@ -117,14 +90,14 @@ jobs:
         if: steps.release_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: telekhatboot-android-apk
+          name: wateelgram-android-apk
           path: apps/telekhatboot/mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
       - name: Upload debug APK fallback
         if: steps.release_apk.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
-          name: telekhatboot-android-apk-debug
+          name: wateelgram-android-apk-debug
           path: apps/telekhatboot/mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
       - name: Fail job when release build fails
