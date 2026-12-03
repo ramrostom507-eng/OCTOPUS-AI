@@ -33,9 +33,9 @@ void main() {
   });
 
   testWidgets('does not show demo chats when the backend is unavailable', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(MaterialApp(
       home: BackendUnavailableScreen(
-        locale: Locale('ar'),
+        locale: const Locale('ar'),
         onLocaleChanged: _noopLocaleChange,
       ),
     ));
