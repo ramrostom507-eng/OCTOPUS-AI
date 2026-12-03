@@ -6,6 +6,7 @@ on:
       - main
       - "project/telekhatboot-foundation"
       - "feature/wateelgram-rebuild"
+      - "feature/wateelgram-phone-password-auth"
     paths:
       - "apps/telekhatboot/mobile/**"
       - "projects/telekhatboot/supabase/**"
@@ -39,7 +40,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Generate Android project files with Firebase package ID
+      - name: Generate Android project files
         run: flutter create --platforms=android --org com.telekhatboot --project-name telekhatboot .
       - name: Configure Android application ID
         run: |
@@ -51,9 +52,9 @@ jobs:
           if not app.exists():
               raise SystemExit("Expected Flutter Kotlin Gradle app file was not generated")
           a = app.read_text()
-          a = re.sub(r'applicationId\\s*=\\s*"[^"]+"',
+          a = re.sub(r'applicationId\s*=\s*"[^"]+"',
                      'applicationId = "com.telekhatboot.mobile"', a, count=1)
-          a = re.sub(r'namespace\\s*=\\s*"[^"]+"',
+          a = re.sub(r'namespace\s*=\s*"[^"]+"',
                      'namespace = "com.telekhatboot.mobile"', a, count=1)
           app.write_text(a)
           activity = Path("android/app/src/main/kotlin/com/telekhatboot/mobile/MainActivity.kt")
