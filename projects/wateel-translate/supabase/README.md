@@ -1,30 +1,29 @@
 # Wateel Translate — Supabase
 
-This folder contains the **dedicated database schema** for Wateel Translate. It must be linked to a separate Supabase project owned for Wateel Translate, not the OCTOPUS or Wateelgram project.
+## Live project status (verified 2026-12-03)
 
-## Apply the initial migration
+The dedicated Supabase project is **WATEEL AI LABS** in Frankfurt (`eu-central-1`), project ref `usfqobzmlsdoamjylbhe`. It is active and healthy. The connected project currently reports **11 applied database migrations**.
 
-1. Create/select the dedicated Wateel Translate Supabase project.
-2. Install the Supabase CLI and authenticate locally.
-3. From this directory run:
+The live database has moved beyond the original prototype schema. Verified application tables include:
 
-```bash
-supabase login
-supabase link --project-ref YOUR_WATEEL_PROJECT_REF
-supabase db push
-```
+- `public.profiles`: Auth-linked user profile.
+- `public.translation_jobs`: metadata-only jobs for translation modalities; raw user content must not be stored here.
+- `public.usage_events`: append-only usage metering.
+- `private.api_keys`: hashed API keys; raw keys are not stored.
+- `private.tenants`, `private.tenant_members`, `private.client_apps`, and `private.quota_accounts`: tenant and quota foundations.
+- Private usage, provider-cost, billing-provider, plan-price, customer, invoice, payment-transaction, and webhook ledgers.
+- `public.subscription_plans` and `public.user_subscriptions`.
 
-Do not paste a database password, service-role key, or access token into chat or commit it to GitHub. Use the local CLI prompts or environment secret manager.
+RLS is enabled on the application tables inspected. The live database also contains server-side RPCs for API-key lifecycle and quota/job operations.
 
-## Schema included
+## Critical migration warning
 
-- `organizations` and `organization_members`: multi-tenant workspaces backed by Supabase Auth users.
-- `api_keys`: hashed server-side API credentials, scopes, expiry, and revocation metadata. Raw keys are never stored.
-- `translation_usage`: metering, provider, language pair, status, latency, and estimated cost.
-- `translation_jobs`: lifecycle records for text, image, document, and audio jobs; source files/results are represented by private Storage object paths.
+The file `migrations/202612030001_initial_schema.sql` in this branch is an **older prototype**. It does not represent the live database's current 11-migration architecture. **Do not run `supabase db push` from this branch against the live WATEEL AI LABS project.** Doing so could create a second, incompatible data model.
 
-Row Level Security is enabled. Signed-in organization members can read their organization, membership, usage, and jobs. API key records and all writes remain server-only until a narrowly scoped server API is implemented.
+The live migration history has not yet been reconstructed into this repository. Before making further database changes, export/reconcile the live schema and its migration history into version-controlled migrations, review the result, and verify it against a disposable development database. No live schema changes were made during this verification.
 
-## Important implementation boundary
+## Application connection still pending
 
-This migration is source-controlled but has **not** been applied to a live Supabase project. No Supabase credentials are stored in this repository. Private Storage buckets, Auth settings, production secrets, and API routes are separate deployment steps.
+The Fastify API is not yet connected to the live Supabase Auth, API-key RPCs, quota functions, or usage ledger. That integration must use server-only credentials kept in a secret manager; never expose a service-role/secret key in browser code or commit it to GitHub.
+
+Provider credentials, storage policies/buckets, production deployment, and real translation are separate activation steps. The current text API correctly returns a configuration error until a real translation provider is configured.
