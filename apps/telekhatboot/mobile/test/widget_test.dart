@@ -15,6 +15,7 @@ Widget previewApp() {
         child: InboxScreen(
           locale: locale,
           onLocaleChanged: (next) => setState(() => locale = next),
+          onExitGuest: () {},
         ),
       ),
     ),
@@ -40,6 +41,16 @@ void main() {
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     expect(find.text('ليلى'), findsNothing);
     expect(find.text('المحادثات'), findsNothing);
+  });
+
+  testWidgets('opens the app preview without requiring phone or email registration', (tester) async {
+    await tester.pumpWidget(const TelekhatbootApp());
+    await tester.tap(find.text('دخول كزائر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('وضع الزائر · محادثات تجريبية فقط'), findsOneWidget);
+    expect(find.text('المحادثات التجريبية'), findsOneWidget);
+    expect(find.text('ليلى'), findsOneWidget);
   });
 
   testWidgets('can render the inbox preview RTL for visual tests', (tester) async {
