@@ -51,7 +51,7 @@ String normalizeInternationalPhone(String value) {
 }
 
 String joinCountryAndNational(String countryCode, String number) {
-  final national = number.replaceFirst(RegExp(r'^[0\\u0660\\u06F0]+'), '');
+  final national = number.replaceFirst(RegExp(r'^[0\u0660\u06F0]+'), '');
   return '$countryCode$national';
 }
 
