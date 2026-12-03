@@ -1,11 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Firebase verifies phone ownership; Supabase uses the Firebase ID token
-/// to authorize database, Storage and Realtime requests.
+/// Supabase Auth owns phone OTP, user sessions, database access and Realtime.
+/// No Firebase SDK or third-party Firebase token exchange is used.
 class TelekhatbootBackendConfig {
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
@@ -22,12 +19,9 @@ class TelekhatbootBackendConfig {
 
   static Future<bool> initialize() async {
     if (!isConfigured) return false;
-    await Firebase.initializeApp();
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: publishableKey,
-      accessToken: () async =>
-          await firebase_auth.FirebaseAuth.instance.currentUser?.getIdToken(),
     );
     return true;
   }
@@ -74,121 +68,122 @@ AuthErrorKind classifyAuthError(Object error) {
   bool has(List<String> keys) => keys.any(raw.contains);
   if (has(['invalid_display_name'])) return AuthErrorKind.invalidName;
   if (has(['socketexception', 'failed host lookup', 'clientexception',
-    'timeoutexception', 'handshakeexception', 'network-request-failed'])) {
+    'timeoutexception', 'handshakeexception', 'network-request-failed',
+    'authretryablefetchexception'])) {
     return AuthErrorKind.network;
   }
-  if (has(['operation-not-allowed', 'phone_number_not_enabled',
-    'phone_provider_disabled', 'unsupported phone provider'])) {
+  if (has(['phone_provider_disabled', 'unsupported phone provider',
+    'sms_provider_not_configured', 'phone signup is disabled',
+    'phone signups are disabled', 'sms provider is not configured',
+    'phone provider is disabled', 'provider is not configured'])) {
     return AuthErrorKind.smsNotConfigured;
   }
-  if (has(['invalid-phone-number', 'invalid_phone', 'use international format'])) {
+  if (has(['invalid-phone-number', 'invalid_phone', 'invalid phone',
+    'use international format', 'phone number is invalid'])) {
     return AuthErrorKind.invalidPhone;
   }
   if (has(['too-many-requests', 'quota-exceeded', 'rate limit',
-    'over_sms_send_rate_limit', 'sms_send_rate_limit'])) {
+    'over_sms_send_rate_limit', 'sms_send_rate_limit',
+    'over_request_rate_limit'])) {
     return AuthErrorKind.rateLimited;
   }
-  if (has(['invalid-verification-code', 'session-expired', 'code-expired',
-    'token has expired', 'token is invalid'])) {
+  if (has(['invalid-verification-code', 'invalid_otp', 'otp_expired',
+    'token has expired', 'token is invalid', 'invalid otp',
+    'expired otp', 'otp is invalid'])) {
     return AuthErrorKind.badCode;
   }
   if (has(['captcha-check-failed', 'app-not-authorized', 'internal-error',
-    'sms_send_failed', 'error sending confirmation otp'])) {
+    'sms_send_failed', 'error sending confirmation otp',
+    'error sending sms', 'sms delivery failed'])) {
     return AuthErrorKind.smsSendFailed;
   }
   return AuthErrorKind.unknown;
 }
 
 class TelekhatbootBackend {
-  TelekhatbootBackend(this.client, {firebase_auth.FirebaseAuth? auth})
-      : auth = auth ?? firebase_auth.FirebaseAuth.instance;
+  TelekhatbootBackend(this.client);
 
   final SupabaseClient client;
-  final firebase_auth.FirebaseAuth auth;
-  String? _verificationId;
 
-  firebase_auth.User? get currentUser => auth.currentUser;
-  String? get currentUserId => auth.currentUser?.uid;
-  Stream<firebase_auth.User?> get authChanges => auth.authStateChanges();
+  User? get currentUser => client.auth.currentUser;
+  String? get currentUserId => client.auth.currentUser?.id;
+  Stream<AuthState> get authChanges => client.auth.onAuthStateChange;
 
   String _normalizePhone(String value) => normalizeInternationalPhone(value);
 
-  Future<void> sendPhoneOtp(String phone) async {
-    final completer = Completer<void>();
-    await auth.verifyPhoneNumber(
-      phoneNumber: _normalizePhone(phone),
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (credential) async {
-        try {
-          await auth.signInWithCredential(credential);
-          if (!completer.isCompleted) completer.complete();
-        } catch (error, stack) {
-          if (!completer.isCompleted) completer.completeError(error, stack);
-        }
-      },
-      verificationFailed: (error) {
-        if (!completer.isCompleted) completer.completeError(error);
-      },
-      codeSent: (verificationId, resendToken) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-    );
-    await completer.future;
-  }
-
-  Future<firebase_auth.UserCredential> verifyPhoneOtp({
-    required String phone,
-    required String token,
+  Future<void> sendPhoneOtp(
+    String phone, {
     required String displayName,
   }) async {
-    _normalizePhone(phone);
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(token.trim())) {
-      throw ArgumentError.value(token, 'token', 'Enter the 6-digit SMS code');
-    }
-    final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
-      throw StateError('session-expired');
-    }
-    final credential = firebase_auth.PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: token.trim(),
-    );
-    final response = await auth.signInWithCredential(credential);
-    final user = response.user ?? auth.currentUser;
-    if (user == null) throw StateError('Firebase sign-in returned no user');
-
-    // Refresh the Firebase ID token before sending it to Supabase.
-    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
-    // restricts it to this Firebase project and this token's UID.
-    await user.getIdToken(true);
     final cleanName = displayName.trim();
     if (cleanName.isEmpty || cleanName.length > 80) {
       throw StateError('invalid_display_name');
     }
-    await user.updateDisplayName(cleanName);
-    final existing = await client.from('profiles')
-        .select('id').eq('id', user.uid).maybeSingle();
+    await client.auth.signInWithOtp(phone: _normalizePhone(phone));
+  }
+
+  Future<void> verifyPhoneOtp({
+    required String phone,
+    required String token,
+    required String displayName,
+  }) async {
+    final normalizedPhone = _normalizePhone(phone);
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(token.trim())) {
+      throw ArgumentError.value(token, 'token', 'Enter the 6-digit SMS code');
+    }
+
+    final response = await client.auth.verifyOTP(
+      phone: normalizedPhone,
+      token: token.trim(),
+      type: OtpType.sms,
+    );
+    final user = response.user ?? client.auth.currentUser;
+    if (user == null) throw StateError('Supabase Auth returned no user');
+
+    try {
+      await _ensureProfile(user, cleanName);
+    } catch (error) {
+      try {
+        await client.auth.signOut();
+      } catch (_) {
+        // Keep the profile bootstrap error as the primary failure.
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _ensureProfile(User user, String displayName) async {
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
+
+    final existing = await client
+        .from('profiles')
+        .select('id')
+        .eq('id', user.id)
+        .maybeSingle();
     if (existing == null) {
+      // Supabase Auth IDs are UUIDs. A 31-character UUID prefix plus "u"
+      // stays within the existing 32-character username constraint.
+      final compactId = user.id.replaceAll('-', '');
+      final username = 'u${compactId.substring(0, 31)}';
       await client.from('profiles').insert({
-        'id': user.uid,
-        'username': 'u${user.uid}',
+        'id': user.id,
+        'username': username,
         'display_name': cleanName,
         'preferred_locale': 'ar',
       });
     } else {
-      await client.from('profiles').update({'display_name': cleanName})
-          .eq('id', user.uid);
+      await client.from('profiles')
+          .update({'display_name': cleanName})
+          .eq('id', user.id);
     }
-    _verificationId = null;
-    return response;
   }
-
-  Future<void> signOut() => auth.signOut();
 
   Future<Map<String, dynamic>> findUser(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');
@@ -272,4 +267,6 @@ class TelekhatbootBackend {
     await client.from('user_blocks').delete()
       .eq('blocker_id', currentId).eq('blocked_id', userId);
   }
+
+  Future<void> signOut() => client.auth.signOut();
 }

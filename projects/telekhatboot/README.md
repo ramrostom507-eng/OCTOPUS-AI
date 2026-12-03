@@ -1,4 +1,4 @@
-# TELEKHATBOOT | تليخطابوط
+# WATEELGRAM | واتيلغرام
 
 Global multilingual messaging and calling product in the OCTOPUS ecosystem.
 
@@ -34,6 +34,11 @@ Arabic (RTL), English, French. The architecture must allow additional locales wi
 - No paid infrastructure or public launch without owner approval.
 - Keep this product independent from OCTOPUS AI at runtime; OCTOPUS is its development/orchestration control plane.
 
+## Authentication architecture
+Supabase Auth is the sole identity provider. Phone OTP verification, user sessions, database access and Realtime use the same Supabase project. Firebase is not part of the Wateelgram runtime or mobile build.
+
+Real SMS delivery requires enabling the Supabase Phone provider and configuring an external SMS provider in the Supabase Auth settings. Do not store provider credentials in client code.
+
 ## Documents
 - [Product requirements](PRODUCT-REQUIREMENTS.md)
 - [Technical architecture](TECHNICAL-ARCHITECTURE.md)
@@ -41,18 +46,17 @@ Arabic (RTL), English, French. The architecture must allow additional locales wi
 - [Security and privacy baseline](SECURITY-AND-PRIVACY-BASELINE.md)
 - [OpenAPI contract](api/openapi.yaml)
 - [Original Supabase schema migration](supabase/migrations/202611280001_initial_messaging_schema.sql)
-- [Firebase UID migration](supabase/migrations/202611300001_firebase_phone_identity.sql)
-- [Firebase Auth setup](firebase/README.md)
+- [Firebase identity migration retained for historical audit](supabase/migrations/202611300001_firebase_phone_identity.sql)
+- [Supabase Auth identity/RLS migration](supabase/migrations/202612030001_supabase_phone_auth.sql)
 - [Database RLS tests (pgTAP)](supabase/tests/database/rls_security.test.sql)
-- [Flutter mobile starter](../../apps/telekhatboot/mobile/README.md)
+- [Flutter mobile app](../../apps/telekhatboot/mobile/README.md)
 
 ## Supabase Data API exposure requirement
-Supabase changed the default exposure behavior: newly created public tables are no longer automatically exposed through the Data API, and the change is enforced across projects from 2026-10-30. Before a Flutter client can call these tables through PostgREST, explicitly expose the intended schema/tables in the project's Data API settings. Keep RLS enabled and grants least-privilege. Alternatively, route access through a server-side Edge Function. Do not expose service-role credentials in the mobile app.
+Before a Flutter client can call these tables through PostgREST, explicitly expose the intended `public` tables in the project's Data API settings. Keep RLS enabled and grants least-privilege. Never expose service-role credentials in the mobile app.
 
 ## Verified delivery state
 - Flutter mobile starter UI exists with Arabic, English and French language switching.
-- Flutter analyzer and three widget tests passed in GitHub Actions run [46171820900](https://github.com/ramrostom507-eng/OCTOPUS-AI/actions/runs/46171820900).
-- The original Supabase schema was applied, then Firebase UID and strict Firebase-JWT RLS migrations were successfully applied on 2026-11-30. Tables were verified empty before conversion; pgTAP tests remain unrun.
-- API contract is documentation only; there is no live API endpoint.
-- Firebase Auth source integration and Supabase third-party JWT/RLS plumbing are committed. Firebase Phone provider enablement, Supabase Third-Party Auth confirmation, Android signing fingerprints, Data API exposure and Android CI verification are still required before live sign-in can be declared operational. No paid Cloud Functions deployment is required.
+- Supabase schema and RLS policies are being migrated from the earlier Firebase third-party JWT experiment to native Supabase Auth UUID identities.
+- Existing application tables were verified empty before the identity-provider change; the migration therefore preserves the schema and changes only authorization policies and identity interpretation.
+- SMS delivery still requires a provider account and its credentials in Supabase Auth settings.
 - Message delivery, end-to-end encryption, calls, push notifications, and public deployment are not implemented.

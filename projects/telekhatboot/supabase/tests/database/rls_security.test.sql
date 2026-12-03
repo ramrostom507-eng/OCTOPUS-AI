@@ -1,4 +1,4 @@
--- pgTAP tests for the TELEKHATBOOT Firebase identity schema draft.
+-- pgTAP tests for the Supabase Auth UUID identity schema.
 -- Run only against a disposable Supabase test database after applying migrations.
 begin;
 
@@ -7,17 +7,17 @@ select plan(8);
 
 insert into public.profiles (id, username, display_name)
 values
-  ('firebase_uid_000000000001', 'user_one', 'User One'),
-  ('firebase_uid_000000000002', 'user_two', 'User Two'),
-  ('firebase_uid_000000000003', 'user_three', 'User Three')
+  ('10000000-0000-4000-8000-000000000001', 'user_one', 'User One'),
+  ('10000000-0000-4000-8000-000000000002', 'user_two', 'User Two'),
+  ('10000000-0000-4000-8000-000000000003', 'user_three', 'User Three')
 on conflict (id) do nothing;
 
 insert into public.conversations (id, user_low, user_high)
 values
   ('20000000-0000-4000-8000-000000000001',
-   'firebase_uid_000000000001', 'firebase_uid_000000000002'),
+   '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
   ('20000000-0000-4000-8000-000000000002',
-   'firebase_uid_000000000002', 'firebase_uid_000000000003')
+   '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003')
 on conflict (id) do nothing;
 
 insert into public.messages
@@ -25,21 +25,21 @@ insert into public.messages
 values
   ('30000000-0000-4000-8000-000000000001',
    '20000000-0000-4000-8000-000000000001',
-   'firebase_uid_000000000001',
+   '10000000-0000-4000-8000-000000000001',
    '40000000-0000-4000-8000-000000000001',
    'test-v1', 'Y2lwaGVydGV4dA==')
 on conflict (id) do nothing;
 
 select is(
   (select count(*)::integer from public.profiles
-   where id = 'firebase_uid_000000000001'),
+   where id = '10000000-0000-4000-8000-000000000001'),
   1,
-  'Firebase UID is stored as the profile primary key'
+  'Supabase Auth UUID is stored as the profile primary key'
 );
 
-set local role anon;
+set local role authenticated;
 select set_config('request.jwt.claims',
-  '{"sub":"firebase_uid_000000000001","iss":"https://securetoken.google.com/telekhatboot","aud":"telekhatboot"}',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
   true);
 
 select is(
@@ -57,7 +57,7 @@ select lives_ok(
     (conversation_id, sender_id, client_message_id, protocol_version, envelope_base64)
     values
     ('20000000-0000-4000-8000-000000000001',
-     'firebase_uid_000000000001',
+     '10000000-0000-4000-8000-000000000001',
      '40000000-0000-4000-8000-000000000002',
      'test-v1', 'bmV3LWVuY2xvcGU=')$$,
   'a participant can send an opaque envelope'
@@ -67,7 +67,7 @@ select throws_ok(
     (conversation_id, sender_id, client_message_id, protocol_version, envelope_base64)
     values
     ('20000000-0000-4000-8000-000000000001',
-     'firebase_uid_000000000002',
+     '10000000-0000-4000-8000-000000000002',
      '40000000-0000-4000-8000-000000000003',
      'test-v1', 'c3Bvb2ZlZA==')$$,
   '42501', null,
@@ -76,8 +76,8 @@ select throws_ok(
 
 insert into public.user_blocks (blocker_id, blocked_id)
 values
-  ('firebase_uid_000000000001', 'firebase_uid_000000000002'),
-  ('firebase_uid_000000000001', 'firebase_uid_000000000003')
+  ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
+  ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')
 on conflict do nothing;
 
 select throws_ok(
@@ -85,23 +85,25 @@ select throws_ok(
     (conversation_id, sender_id, client_message_id, protocol_version, envelope_base64)
     values
     ('20000000-0000-4000-8000-000000000001',
-     'firebase_uid_000000000001',
+     '10000000-0000-4000-8000-000000000001',
      '40000000-0000-4000-8000-000000000004',
      'test-v1', 'YmxvY2tlZA==')$$,
   '42501', null,
   'a blocked conversation rejects new messages'
 );
 select throws_ok(
-  $$select public.create_direct_conversation('firebase_uid_000000000003')$$,
+  $$select public.create_direct_conversation('10000000-0000-4000-8000-000000000003')$$,
   '42501', 'conversation unavailable',
   'a blocked user cannot create a direct conversation'
 );
 
+reset role;
+set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is(
   (select count(*)::integer from public.conversations),
   0,
-  'a public anon request without a verified Firebase JWT sees no rows'
+  'an unauthenticated public request sees no conversations'
 );
 
 select * from finish();

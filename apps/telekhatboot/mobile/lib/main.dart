@@ -3,19 +3,23 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final backendReady = await TelekhatbootBackendConfig.initialize();
-  runApp(TelekhatbootApp(
-    backend: backendReady
-        ? TelekhatbootBackend(Supabase.instance.client)
-        : null,
-  ));
+  TelekhatbootBackend? backend;
+  try {
+    final backendReady = await TelekhatbootBackendConfig.initialize();
+    if (backendReady) {
+      backend = TelekhatbootBackend(Supabase.instance.client);
+    }
+  } catch (error, stackTrace) {
+    debugPrint('WAYTELGRM backend initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  runApp(TelekhatbootApp(backend: backend));
 }
 
 class TelekhatbootApp extends StatefulWidget {
@@ -59,7 +63,7 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
     final isArabic = _locale.languageCode == 'ar';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TELEKHATBOOT',
+      title: 'WAYTELGRM',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -71,8 +75,67 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
       home: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: widget.backend == null
-            ? InboxScreen(locale: _locale, onLocaleChanged: _setLocale)
+            ? BackendUnavailableScreen(locale: _locale, onLocaleChanged: _setLocale)
             : AuthGate(backend: widget.backend!, locale: _locale, onLocaleChanged: _setLocale),
+      ),
+    );
+  }
+}
+
+class BackendUnavailableScreen extends StatelessWidget {
+  const BackendUnavailableScreen({
+    super.key,
+    required this.locale,
+    required this.onLocaleChanged,
+  });
+
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String ar, String en, String fr) {
+      switch (locale.languageCode) {
+        case 'en': return en;
+        case 'fr': return fr;
+        default: return ar;
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('WAYTELGRM'),
+        actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_outlined, size: 60, color: Color(0xFF2457D6)),
+              const SizedBox(height: 18),
+              Text(
+                t(
+                  'تعذر تهيئة الاتصال بالخادم.',
+                  'The server connection could not be initialized.',
+                  'La connexion au serveur n’a pas pu être initialisée.',
+                ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                t(
+                  'تحقق من إعدادات Supabase واتصال الإنترنت، ثم أعد تشغيل التطبيق. لم نعرض محادثات تجريبية حتى لا تختلط عليك بالحقيقية.',
+                  'Check Supabase configuration and your internet connection, then restart the app. Demo chats are hidden so they cannot be mistaken for real conversations.',
+                  'Vérifiez la configuration Supabase ainsi que votre connexion, puis redémarrez l’application. Les conversations de démonstration sont masquées.',
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -86,7 +149,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<firebase_auth.User?>(
+    return StreamBuilder<AuthState>(
       stream: backend.authChanges,
       builder: (context, snapshot) {
         if (backend.currentUser != null) {
@@ -136,7 +199,10 @@ class _AuthScreenState extends State<AuthScreen> {
       // controller fallback so the button never depends on a nullable callback.
       final phone = _normalizedPhone ?? _phone.text;
       if (phone.trim().isEmpty) throw StateError('invalid_phone');
-      await widget.backend.sendPhoneOtp(phone);
+      await widget.backend.sendPhoneOtp(
+        phone,
+        displayName: displayName,
+      );
       if (mounted) setState(() => _codeSent = true);
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
@@ -168,15 +234,15 @@ class _AuthScreenState extends State<AuthScreen> {
         return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
       case AuthErrorKind.smsNotConfigured:
         return t(
-          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Firebase.',
-          'Phone verification is not enabled in the Firebase project.',
-          'La vérification par téléphone n’est pas activée dans le projet Firebase.',
+          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Supabase أو لم يُضبط مزوّد الرسائل.',
+          'Phone verification is not enabled in Supabase or its SMS provider is not configured.',
+          'La vérification par téléphone n’est pas activée dans Supabase ou son fournisseur SMS n’est pas configuré.',
         );
       case AuthErrorKind.smsSendFailed:
         return t(
-          'تعذر على Firebase إرسال رمز التحقق. تحقق من إعدادات الهاتف والرقم.',
-          'Firebase could not send the verification code. Check phone settings and the number.',
-          'Firebase n’a pas pu envoyer le code. Vérifiez les paramètres et le numéro.',
+          'تعذر إرسال رمز التحقق عبر مزوّد الرسائل. تحقق من إعداداته والرقم.',
+          'The SMS provider could not send the verification code. Check its settings and the number.',
+          'Le fournisseur SMS n’a pas pu envoyer le code. Vérifiez ses paramètres et le numéro.',
         );
       case AuthErrorKind.rateLimited:
         return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
@@ -196,7 +262,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WAYTELGRM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [_LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged)],
       ),
       body: Center(
@@ -220,7 +286,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 14),
                   IntlPhoneField(
-                    // TELEKHATBOOT's first-use default is Syria; users can still choose any country.
+                    // WAYTELGRM's first-use default is Syria; users can still choose any country.
                     // A UK device locale must not silently turn a Syrian number into a +44 number.
                     initialCountryCode: 'SY',
                     disableLengthCheck: true,
@@ -346,7 +412,7 @@ class _LiveInboxState extends State<LiveInbox> {
     final user = widget.backend.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WAYTELGRM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           _LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged),
           IconButton(tooltip: t('تسجيل الخروج', 'Sign out', 'Déconnexion'), onPressed: _signOut, icon: const Icon(Icons.logout)),
@@ -366,7 +432,7 @@ class _LiveInboxState extends State<LiveInbox> {
               Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                 style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
-              Text(user?.phoneNumber ?? '', style: const TextStyle(color: Colors.white70)),
+              Text(user?.phone ?? '', style: const TextStyle(color: Colors.white70)),
             ]),
           ),
           Padding(
@@ -389,7 +455,7 @@ class _LiveInboxState extends State<LiveInbox> {
                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                   itemBuilder: (context, index) {
                     final row = rows[index];
-                    final me = user!.uid;
+                    final me = user!.id;
                     final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
                     return FutureBuilder<Map<String, dynamic>>(
                       future: _profileFor(peerId),
@@ -466,7 +532,7 @@ class InboxScreen extends StatelessWidget {
       _ChatPreview(name: t('أحمد', 'Ahmed', 'Ahmed'), message: t('شكراً لك', 'Thank you', 'Merci'), time: t('أمس', 'Yesterday', 'Hier'), initials: 'A'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('TELEKHATBOOT'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
+      appBar: AppBar(title: const Text('WAYTELGRM'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
       body: Column(children: [
         Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(16), width: double.infinity,
           decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF2457D6), Color(0xFF5938B8)]), borderRadius: BorderRadius.circular(20)),
