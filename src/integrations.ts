@@ -31,6 +31,33 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     ]
   },
   {
+    id: "wateelgram",
+    name: "Wateelgram",
+    repository: "ramrostom507-eng/OCTOPUS-AI",
+    backend: "Firebase Phone Auth + Wateelgram Supabase (Firebase Third-Party Auth)",
+    discoveredInterfaces: [
+      "Firebase Phone Authentication",
+      "profiles",
+      "conversations",
+      "messages (opaque encrypted-envelope metadata only)"
+    ],
+    proposedCapabilities: [
+      "messaging.account.profile.read",
+      "messaging.username.search",
+      "messaging.conversations.list",
+      "messaging.translation.request"
+    ],
+    state: "adapter_required",
+    notes: [
+      "Wateelgram is located in apps/telekhatboot/ inside this OCTOPUS-AI repository; it is not a separate GitHub repository.",
+      "The current app authenticates users with Firebase Phone Auth and uses a Firebase ID token with its dedicated Supabase project.",
+      "No Wateelgram-specific OCTOPUS gateway route or runtime adapter is implemented yet.",
+      "Message bodies and encrypted envelopes are excluded from OCTOPUS access; no plaintext message access is permitted.",
+      "The translation capability is a proposed future interface and is not currently implemented.",
+      "The integration must forward short-lived user-scoped Firebase ID tokens, preserve Supabase RLS, and never store refresh tokens or service-role credentials."
+    ]
+  },
+  {
     id: "omnivex",
     name: "OMNIVEX",
     repository: "ramrostom507-eng/omnivex",
