@@ -284,14 +284,18 @@ describe("OCTOPUS Cloudflare Worker", () => {
     });
   });
 
-  it("exposes the five-arm inventory only to authenticated callers", async () => {
+  it("exposes the integration inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
     expect(denied.status).toBe(401);
 
     const response = await worker.fetch(request("/v1/integrations", { headers: auth }, "198.51.100.21"), runtime);
     expect(response.status).toBe(200);
-    const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
+    const data = await response.json() as {
+      status: string; liveRoutingEnabled: boolean; activeIntegrations: string[];
+      pendingIntegrations: string[]; unverifiedIntegrations: string[];
+      integrations: Array<{ id: string; state: string }>;
+    };
     expect(data.status).toBe("gateway_routes_implemented_unverified");
     expect(data.liveRoutingEnabled).toBe(false);
     expect(data.gatewayRoutesImplemented).toBe(true);
@@ -300,11 +304,12 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(data.unverifiedIntegrations).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.pendingIntegrations).toEqual([]);
+    expect(data.pendingIntegrations).toEqual(["wateel-translate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
-      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
+      "wateel-translate", "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.integrations.every((arm) =>
+    expect(data.integrations.find((arm) => arm.id === "wateel-translate")?.state).toBe("adapter_required");
+    expect(data.integrations.filter((arm) => arm.id !== "wateel-translate").every((arm) =>
       arm.state === "gateway_implemented_unverified"
     )).toBe(true);
   });

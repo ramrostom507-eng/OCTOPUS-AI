@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.53.0/config-schema.json",
+  "name": "wateel-translate-web",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./projects/wateel-translate/service/public",
+    "html_handling": "auto-trailing-slash"
+  }
+}

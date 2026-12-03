@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>واتييل | منصة الترجمة</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#293a53;--muted:#9aabc3;--accent:#65d6c3;--text:#f4f7fb;--warn:#f5c66a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0%,#1b3850 0,transparent 36%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(980px,calc(100% - 28px));margin:auto;padding:28px 0 55px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:var(--accent);color:#08211f;display:grid;place-items:center;font-size:25px;font-weight:900}.brand small,.muted{color:var(--muted)}h1{font-size:clamp(29px,5vw,46px);margin:35px 0 8px}.lead{color:var(--muted);margin:0 0 25px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:rgba(18,29,48,.96);border:1px solid var(--line);border-radius:20px;padding:20px;margin:16px 0}.card h2{font-size:19px;margin:0 0 14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}label{display:block;color:var(--muted);font-size:13px;margin:0 0 7px}input,select,textarea{width:100%;border:1px solid var(--line);background:#0b1525;color:var(--text);border-radius:11px;padding:12px;font:inherit}textarea{min-height:175px;line-height:1.8;resize:vertical}.field{flex:1;min-width:180px;margin:7px 0}button{border:0;border-radius:11px;background:var(--accent);color:#06211d;font:700 14px system-ui;padding:12px 17px;cursor:pointer}button.secondary{background:#24354d;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:not-allowed}.status{font-size:13px;color:var(--muted);line-height:1.7}.status.warn{color:var(--warn)}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-size:12px;color:var(--muted)}.hidden{display:none}.output{margin-top:14px}.notice{padding:12px;border-radius:12px;background:#332a17;color:#f5d99a;font-size:13px;line-height:1.8}.foot{font-size:12px;color:var(--muted);line-height:1.8;text-align:center;margin-top:25px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.card{padding:15px}.top{align-items:flex-start}.row button{flex:1}}
+</style></head><body><main>
+<header class="top"><div class="brand"><div class="logo">و</div><div><strong>WATEEL</strong><br><small>منصة واتيل للترجمة</small></div></div><span class="pill" id="health">جارٍ فحص الخدمة…</span></header>
+<h1>كل اللغات، أقرب إليك.</h1><p class="lead">منصة ترجمة مستقلة — نبدأ بالنصوص، ثم نوسّعها للصور والمستندات والصوت.</p>
+<section class="card" id="account"><h2>حساب المستخدم</h2><div class="grid">
+<div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="email" placeholder="name@example.com"></div>
+<div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="8 أحرف على الأقل"></div></div>
+<div class="row"><button id="signup">إنشاء حساب</button><button class="secondary" id="signin">تسجيل الدخول</button><button class="secondary hidden" id="logout">تسجيل الخروج</button></div><p class="status" id="authmsg">أنشئ حساباً أو سجّل الدخول للبدء.</p>
+<div id="keybox" class="hidden"><div class="row"><button id="newkey">إنشاء مفتاح API</button><span class="status" id="keymsg">مفتاحك خاص بك ولا تشاركه مع أحد.</span></div><div class="field"><label for="apikey">مفتاح API</label><input id="apikey" type="password" autocomplete="off" placeholder="يظهر المفتاح مرة واحدة عند إنشائه"></div></div>
+</section>
+<section class="card"><div class="row" style="justify-content:space-between"><h2>مترجم النصوص</h2><span class="pill">حتى 10,000 حرف للطلب</span></div>
+<div class="grid"><div class="field"><label for="source">من اللغة</label><select id="source"><option value="">اكتشاف تلقائي</option></select></div><div class="field"><label for="target">إلى اللغة</label><select id="target"></select></div></div>
+<div class="field"><label for="input">النص المراد ترجمته</label><textarea id="input" maxlength="10000" placeholder="اكتب النص هنا…"></textarea></div>
+<div class="row"><button id="translate">ترجم النص</button><span id="transmsg" class="status">سجّل الدخول وأنشئ مفتاح API أولاً.</span></div>
+<div class="output"><label for="result">نتيجة الترجمة</label><textarea id="result" readonly placeholder="ستظهر الترجمة هنا…"></textarea><div class="row"><button class="secondary" id="copy" disabled>نسخ الترجمة</button></div></div>
+</section>
+<section class="card"><h2>حالة المنصة</h2><div id="platformstatus" class="status">جارٍ تحميل حالة المنصة…</div><div class="notice" style="margin-top:12px">الواجهة وقاعدة بيانات واتيل وخدمات الحسابات ومفاتيح API موجودة. محرك الترجمة والحصة المجانية لم يُفعّلا بعد؛ لذلك لن ندّعي أن الترجمة تعمل قبل إعداد مزوّد مجاني موثوق واختباره.</div></section>
+<p class="foot">واتييل منصة مستقلة. لا نحتفظ بنصوص الترجمة في سجل الحساب افتراضياً. لا تشارك كلمة المرور أو مفتاح API.</p>
+</main>
+<script>
+const PROJECT="https://usfqobzmlsdoamjylbhe.supabase.co";
+const PUBLIC_KEY="sb_publishable_xAczOCBtUXhUtYX9h5NbrA__stJD7Ms";
+const headers={"apikey":PUBLIC_KEY,"Content-Type":"application/json"};
+let accessToken="",apiKey="";
+const $=id=>document.getElementById(id);
+async function call(path,opts={}){const r=await fetch(PROJECT+path,{...opts,headers:{...headers,...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذر تنفيذ الطلب ("+r.status+")");return d}
+async function auth(mode){const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<8){$("authmsg").textContent="أدخل بريداً صحيحاً وكلمة مرور من 8 أحرف على الأقل.";return}const btn=$(mode);btn.disabled=true;$("authmsg").textContent="جارٍ الاتصال…";try{const path=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";const d=await call(path,{method:"POST",body:JSON.stringify({email,password})});if(mode==="signup"&&!d.access_token){$("authmsg").textContent="تم إنشاء الحساب. افحص بريدك لتأكيده، ثم سجّل الدخول.";return}accessToken=d.access_token;$("authmsg").textContent="تم تسجيل الدخول بنجاح."; $("keybox").classList.remove("hidden");$("logout").classList.remove("hidden");}catch(e){$("authmsg").textContent=e.message}finally{btn.disabled=false}}
+$("signup").onclick=()=>auth("signup");$("signin").onclick=()=>auth("signin");
+$("logout").onclick=()=>{accessToken="";apiKey="";$("apikey").value="";$("keybox").classList.add("hidden");$("logout").classList.add("hidden");$("authmsg").textContent="تم تسجيل الخروج."};
+$("newkey").onclick=async()=>{if(!accessToken)return;$("newkey").disabled=true;try{const d=await call("/functions/v1/api-keys",{method:"POST",headers:{Authorization:"Bearer "+accessToken},body:JSON.stringify({label:"Wateel Web"})});apiKey=d.key||"";$("apikey").value=apiKey;$("keymsg").textContent="احفظ المفتاح الآن؛ لن يظهر كاملاً مرة أخرى. الحصة: "+(d.quota?.status||"غير مهيأة");}catch(e){$("keymsg").textContent=e.message}finally{$("newkey").disabled=false}};
+$("apikey").addEventListener("input",e=>apiKey=e.target.value.trim());
+async function init(){try{const [h,l]=await Promise.all([call("/functions/v1/health"),call("/functions/v1/languages")]);$("health").textContent=h.capabilities?.provider_configured?"الخدمة جاهزة":"الخدمة تعمل · المحرك غير مهيأ";$("platformstatus").textContent="الخدمة: "+h.status+" — الترجمة النصية: "+(h.capabilities?.provider_configured?"مهيأة":"بانتظار إعداد محرك الترجمة")+" — الصور والمستندات والصوت والمكالمات: غير مفعّلة حالياً.";const langs=l.data||[];for(const x of langs){$("source").add(new Option(x.native_name||x.name,x.code));$("target").add(new Option(x.native_name||x.name,x.code))}$("target").value="en";}catch(e){$("health").textContent="تعذر الاتصال";$("platformstatus").textContent=e.message}}
+$("translate").onclick=async()=>{
+ const text=$("input").value.trim();
+ if(!text){$("transmsg").textContent="اكتب النص أولاً.";return}
+ if(!accessToken){$("transmsg").textContent="سجّل الدخول أولاً.";return}
+ const b=$("translate");b.disabled=true;$("transmsg").textContent="جارٍ تنفيذ الترجمة عبر Gemini…";$("result").value="";
+ try{
+  const d=await call("/functions/v1/translate-text",{method:"POST",headers:{Authorization:"Bearer "+accessToken},body:JSON.stringify({text,target_language:$("target").value,...($("source").value?{source_language:$("source").value}:{})})});
+  $("result").value=d.translation||"";$("copy").disabled=!d.translation;
+  $("transmsg").textContent=d.translation?"اكتملت الترجمة بنجاح.":"لم تصل ترجمة صالحة.";
+ }catch(e){$("transmsg").textContent=e.message==="translation_provider_not_configured"?"مفتاح Gemini غير مضبوط في أسرار Supabase بعد.":e.message}
+ finally{b.disabled=false}
+};
+$("copy").onclick=async()=>{await navigator.clipboard.writeText($("result").value);$("transmsg").textContent="تم نسخ الترجمة."};
+init();
+</script></body></html>
