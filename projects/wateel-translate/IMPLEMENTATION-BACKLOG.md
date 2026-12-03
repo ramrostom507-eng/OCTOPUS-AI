@@ -17,7 +17,7 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Publish initial versioned OpenAPI specification.
 - [ ] Implement authentication, user sessions, and client credentials.
 - [ ] Implement scopes, quotas, idempotency, and request IDs.
-- [ ] Implement independent Supabase/PostgreSQL schema and migrations.
+- [x] Draft independent Supabase/PostgreSQL schema and RLS migration (not applied to a live project).
 - [x] Implement health and language registry endpoints.
 - [x] Implement validated text-translation API contract.
 - [x] Add provider adapter interface and safe unconfigured-provider behavior.
@@ -56,4 +56,4 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 
 ## Current verified state
 
-Source now contains an Arabic-first web client, Fastify API, versioned OpenAPI contract, and a configurable LibreTranslate-compatible adapter. The provider is not configured, so actual translation is not yet available. CI has been added; its first run is pending/in progress. No Supabase connection, customer identity system, production deployment, payment flow, or live OCTOPUS arm connection has been implemented or verified.
+The Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible adapter, API tests, and CI workflow are committed. The API and OCTOPUS CI workflows passed on commit `ce44172`. The LibreTranslate endpoint/key are not configured, so actual translation is not yet active. A dedicated Supabase schema and RLS migration are now drafted in source but have not been applied to a live Supabase project. No customer authentication, OCR, document processing, speech, realtime calls, billing, or production deployment is implemented or verified.
