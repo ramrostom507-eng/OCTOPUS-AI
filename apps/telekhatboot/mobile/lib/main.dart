@@ -455,7 +455,7 @@ class _LiveInboxState extends State<LiveInbox> {
                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                   itemBuilder: (context, index) {
                     final row = rows[index];
-                    final me = user!.uid;
+                    final me = user!.id;
                     final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
                     return FutureBuilder<Map<String, dynamic>>(
                       future: _profileFor(peerId),
