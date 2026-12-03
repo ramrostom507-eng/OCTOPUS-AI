@@ -23,6 +23,46 @@ export class UnconfiguredTranslationProvider implements TextTranslationProvider 
   }
 }
 
+/** DeepL API adapter. The API key is only read by the server from its environment. */
+export class DeepLTranslationProvider implements TextTranslationProvider {
+  readonly configured = true;
+
+  constructor(private readonly apiKey: string, private readonly endpoint: string) {}
+
+  async translateText(input: TextTranslationRequest): Promise<TextTranslationResult> {
+    const response = await fetch(this.endpoint, {
+      method: "POST",
+      headers: {
+        authorization: `DeepL-Auth-Key ${this.apiKey}`,
+        "content-type": "application/json",
+        accept: "application/json"
+      },
+      body: JSON.stringify({
+        text: [input.text],
+        target_lang: input.targetLanguage.toUpperCase(),
+        ...(input.sourceLanguage ? { source_lang: input.sourceLanguage.toUpperCase() } : {})
+      }),
+      signal: AbortSignal.timeout(20_000)
+    });
+    if (!response.ok) throw new Error(`TRANSLATION_PROVIDER_HTTP_${response.status}`);
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object" || !("translations" in payload) ||
+        !Array.isArray(payload.translations) || !payload.translations[0] ||
+        typeof payload.translations[0] !== "object" || !("text" in payload.translations[0]) ||
+        typeof payload.translations[0].text !== "string" || !payload.translations[0].text.trim()) {
+      throw new Error("TRANSLATION_PROVIDER_INVALID_RESPONSE");
+    }
+    const translation = payload.translations[0] as Record<string, unknown>;
+    return {
+      translatedText: translation.text as string,
+      ...(typeof translation.detected_source_language === "string"
+        ? { detectedSourceLanguage: translation.detected_source_language.toLowerCase() }
+        : {}),
+      provider: "deepl"
+    };
+  }
+}
+
 /** LibreTranslate-compatible adapter. Credentials are read only from server environment variables. */
 export class LibreTranslateProvider implements TextTranslationProvider {
   readonly configured = true;
@@ -69,6 +109,16 @@ export class LibreTranslateProvider implements TextTranslationProvider {
 
 export function createProviderFromEnv(env: NodeJS.ProcessEnv = process.env): TextTranslationProvider {
   const selected = env.WATEEL_TRANSLATION_PROVIDER?.trim().toLowerCase();
+  if (selected === "deepl") {
+    const apiKey = env.WATEEL_DEEPL_API_KEY?.trim();
+    const endpoint = env.WATEEL_DEEPL_API_URL?.trim() || (apiKey?.endsWith(":fx") ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate");
+    if (!apiKey) return new UnconfiguredTranslationProvider();
+    try {
+      const parsed = new URL(endpoint);
+      if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") return new UnconfiguredTranslationProvider();
+    } catch { return new UnconfiguredTranslationProvider(); }
+    return new DeepLTranslationProvider(apiKey, endpoint);
+  }
   if (selected !== "libretranslate") return new UnconfiguredTranslationProvider();
 
   const rawEndpoint = env.WATEEL_LIBRETRANSLATE_URL?.trim();
