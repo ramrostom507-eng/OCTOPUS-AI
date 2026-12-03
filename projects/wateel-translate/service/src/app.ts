@@ -59,16 +59,24 @@ export function buildApp(provider:TextTranslationProvider=new UnconfiguredTransl
   let reserved=false;
   try{reserved=await identity.reserveTranslationQuota(job);}catch{await identity.failTranslationJob(job,"QUOTA_RESERVATION_FAILED").catch(()=>undefined);request.log.error("Quota reservation failed");return reply.code(502).send({error:"QUOTA_RESERVATION_FAILED"});}
   if(!reserved){await identity.failTranslationJob(job,"QUOTA_NOT_AVAILABLE").catch(()=>undefined);return reply.code(429).send({error:"QUOTA_NOT_AVAILABLE",message:"This API key has no active translation quota. Configure a plan before using the translation API."});}
-  try{
-    const result=await provider.translateText(parsed.data);
-    await identity.completeTranslationJob(job,result.provider,result.translatedText);
-    return {status:"completed",...result,usage:{units:job.units,unit:"characters"}};
-  }catch{
+  let result;
+  try {
+    result=await provider.translateText(parsed.data);
+  } catch {
     await identity.releaseTranslationQuota(job).catch(()=>undefined);
-    await identity.failTranslationJob(job,"TRANSLATION_OR_METERING_FAILED").catch(()=>undefined);
-    request.log.error("Translation or usage commit failed");
-    return reply.code(502).send({error:"TRANSLATION_OR_METERING_FAILED",message:"The translation could not be completed and its quota reservation was released where possible."});
+    await identity.failTranslationJob(job,"TRANSLATION_PROVIDER_FAILED").catch(()=>undefined);
+    request.log.error("Translation provider failed");
+    return reply.code(502).send({error:"TRANSLATION_PROVIDER_FAILED",message:"The provider could not complete the translation; the quota reservation was released where possible."});
   }
+  try {
+    await identity.completeTranslationJob(job,result.provider,result.translatedText);
+  } catch {
+    // The completion RPC may have committed before its response was lost. Never release
+    // quota here: doing so could refund a successfully committed translation twice.
+    request.log.error("Translation usage commit outcome is uncertain");
+    return reply.code(502).send({error:"USAGE_COMMIT_OUTCOME_UNCERTAIN",message:"The translation may have completed. Check usage/job status before retrying with a new idempotency key."});
+  }
+  return {status:"completed",...result,usage:{units:job.units,unit:"characters"}};
  });
  return app;
 }
