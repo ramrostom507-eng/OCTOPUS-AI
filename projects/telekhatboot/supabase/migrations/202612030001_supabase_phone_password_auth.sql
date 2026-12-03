@@ -105,6 +105,7 @@ grant update (display_name, preferred_locale, avatar_url)
 grant select, insert on table public.conversations to authenticated;
 grant select, insert, delete on table public.user_blocks to authenticated;
 grant select, insert on table public.messages to authenticated;
+revoke all on function public.create_direct_conversation(text) from public, anon;
 grant execute on function public.create_direct_conversation(text) to authenticated;
 
 commit;
