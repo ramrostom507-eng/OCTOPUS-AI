@@ -19,8 +19,8 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
   {
     id: "wateel-translate",
     name: "Wateel Translate",
-    repository: "pending dedicated repository creation",
-    backend: "Independent translation platform; deployment and data stores owned by Wateel Translate",
+    repository: "ramrostom507-eng/OCTOPUS-AI (projects/wateel-translate/service)",
+    backend: "Independent Fastify API package; dedicated Supabase project and deployment planned",
     discoveredInterfaces: [],
     proposedCapabilities: [
       "translation.health.read",
@@ -30,9 +30,10 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
     ],
     state: "adapter_required",
     notes: [
-      "Standalone product with independent source, deployment, identity, database, storage, billing, and secrets.",
-      "OCTOPUS-AI is the ecosystem control plane for registration, health, approved orchestration, and aggregate operational visibility; it is not a runtime dependency for customer translation.",
-      "OCTOPUS must not receive translation text, audio, images, documents, provider credentials, or Wateelgram private messages by default.",
+      "Product source currently lives in a dedicated folder/package in this monorepo; it can be extracted to its own repository later.",
+      "API scaffold exists with health, language registry, validated text route, provider interface, and tests; no real translation provider is configured.",
+      "Wateel Translate must retain independent deployment, identity, database, storage, billing, and secrets.",
+      "OCTOPUS-AI is optional control plane, not a runtime dependency for customer translation; translation content and Wateelgram private messages are not exposed by default.",
       "The integration contract is documented in projects/wateel-translate/OCTOPUS-INTEGRATION-CONTRACT.md; no live endpoint or credentials exist yet."
     ]
   },
