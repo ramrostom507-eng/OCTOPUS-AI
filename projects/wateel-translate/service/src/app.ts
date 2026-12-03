@@ -3,7 +3,8 @@ import Fastify from "fastify";
 import { z } from "zod";
 import type { TextTranslationProvider } from "./provider.js";
 import { UnconfiguredTranslationProvider } from "./provider.js";
-import type { IdentityStore } from "./identity.js";
+import { createHash } from "node:crypto";
+import { IdempotencyKeyConflictError, type IdentityStore } from "./identity.js";
 const translationSchema=z.object({text:z.string().trim().min(1).max(10_000),sourceLanguage:z.string().trim().min(2).max(20).optional(),targetLanguage:z.string().trim().min(2).max(20)}).strict();
 const createKeySchema=z.object({label:z.string().trim().min(1).max(80)}).strict();
 const keyIdSchema=z.string().uuid();
@@ -47,9 +48,13 @@ export function buildApp(provider:TextTranslationProvider=new UnconfiguredTransl
   if(!key)return reply.code(401).send({error:"INVALID_API_KEY"});
   if(!key.scopes.includes("translations:write"))return reply.code(403).send({error:"INSUFFICIENT_API_KEY_SCOPE"});
   if(!provider.configured)return reply.code(503).send({error:"TRANSLATION_PROVIDER_NOT_CONFIGURED",message:"No translation provider has been configured."});
+  const idempotencyHeader=request.headers["idempotency-key"];
+  if(Array.isArray(idempotencyHeader))return reply.code(400).send({error:"INVALID_IDEMPOTENCY_KEY"});
+  if(idempotencyHeader!==undefined && (typeof idempotencyHeader!=="string" || !/^[\x21-\x7E]{1,255}$/.test(idempotencyHeader)))return reply.code(400).send({error:"INVALID_IDEMPOTENCY_KEY"});
+  const idempotencyKeyHash=typeof idempotencyHeader==="string"?createHash("sha256").update(idempotencyHeader).digest("hex"):undefined;
   let job;
-  try{job=await identity.startTranslationJob(key,parsed.data.text,parsed.data.targetLanguage,parsed.data.sourceLanguage);}
-  catch{request.log.error("Translation job creation failed");return reply.code(502).send({error:"TRANSLATION_JOB_CREATE_FAILED"});}
+  try{job=await identity.startTranslationJob(key,parsed.data.text,parsed.data.targetLanguage,parsed.data.sourceLanguage,idempotencyKeyHash);}
+  catch(error){if(error instanceof IdempotencyKeyConflictError)return reply.code(409).send({error:"IDEMPOTENCY_KEY_REPLAYED",message:"This Idempotency-Key has already been used. The original response is not retained; use a new key for a new translation."});request.log.error("Translation job creation failed");return reply.code(502).send({error:"TRANSLATION_JOB_CREATE_FAILED"});}
   let reserved=false;
   try{reserved=await identity.reserveTranslationQuota(job);}catch{await identity.failTranslationJob(job,"QUOTA_RESERVATION_FAILED").catch(()=>undefined);request.log.error("Quota reservation failed");return reply.code(502).send({error:"QUOTA_RESERVATION_FAILED"});}
   if(!reserved){await identity.failTranslationJob(job,"QUOTA_NOT_AVAILABLE").catch(()=>undefined);return reply.code(429).send({error:"QUOTA_NOT_AVAILABLE",message:"This API key has no active translation quota. Configure a plan before using the translation API."});}
