@@ -54,7 +54,6 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
       "The initial adapter is identity-validation only; it does not read profiles, conversations, message metadata, message bodies, or encrypted envelopes.",
       "Wateelgram is located in apps/telekhatboot/ inside this OCTOPUS-AI repository; it is not a separate GitHub repository.",
       "The current app authenticates users with Firebase Phone Auth and uses a Firebase ID token with its dedicated Supabase project.",
-      "No Wateelgram-specific OCTOPUS gateway route or runtime adapter is implemented yet.",
       "Message bodies and encrypted envelopes are excluded from OCTOPUS access; no plaintext message access is permitted.",
       "The translation capability is a proposed future interface and is not currently implemented.",
       "The integration must forward short-lived user-scoped Firebase ID tokens, preserve Supabase RLS, and never store refresh tokens or service-role credentials."
