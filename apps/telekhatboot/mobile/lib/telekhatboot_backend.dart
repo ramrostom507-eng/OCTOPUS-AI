@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Firebase verifies phone ownership; Supabase uses the Firebase ID token
-/// to authorize database, Storage and Realtime requests.
+/// Firebase anonymous sessions provide device-bound identity; Supabase uses
+/// the Firebase ID token to authorize database, Storage and Realtime requests.
 class TelekhatbootBackendConfig {
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
@@ -105,90 +106,51 @@ class TelekhatbootBackend {
 
   final SupabaseClient client;
   final firebase_auth.FirebaseAuth auth;
-  String? _verificationId;
-
   firebase_auth.User? get currentUser => auth.currentUser;
   String? get currentUserId => auth.currentUser?.uid;
   Stream<firebase_auth.User?> get authChanges => auth.authStateChanges();
 
   String _normalizePhone(String value) => normalizeInternationalPhone(value);
 
-  Future<void> sendPhoneOtp(String phone) async {
-    final completer = Completer<void>();
-    await auth.verifyPhoneNumber(
-      phoneNumber: _normalizePhone(phone),
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (credential) async {
-        try {
-          await auth.signInWithCredential(credential);
-          if (!completer.isCompleted) completer.complete();
-        } catch (error, stack) {
-          if (!completer.isCompleted) completer.completeError(error, stack);
-        }
-      },
-      verificationFailed: (error) {
-        if (!completer.isCompleted) completer.completeError(error);
-      },
-      codeSent: (verificationId, resendToken) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-    );
-    await completer.future;
-  }
+  /// Creates or resumes a device-bound Firebase anonymous session.
+  /// The phone number is only a user-entered label; ownership is NOT verified.
+  /// Firebase persists the anonymous session on this device.
+  Future<void> signInWithPhoneOnly(String phone) async {
+    final normalizedPhone = _normalizePhone(phone);
+    final prefs = await SharedPreferences.getInstance();
+    firebase_auth.User? user = auth.currentUser;
+    if (user == null) {
+      final credential = await auth.signInAnonymously();
+      user = credential.user;
+    }
+    if (user == null) throw StateError('anonymous_sign_in_failed');
 
-  Future<firebase_auth.UserCredential> verifyPhoneOtp({
-    required String phone,
-    required String token,
-    required String displayName,
-  }) async {
-    _normalizePhone(phone);
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(token.trim())) {
-      throw ArgumentError.value(token, 'token', 'Enter the 6-digit SMS code');
-    }
-    final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
-      throw StateError('session-expired');
-    }
-    final credential = firebase_auth.PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: token.trim(),
-    );
-    final response = await auth.signInWithCredential(credential);
-    final user = response.user ?? auth.currentUser;
-    if (user == null) throw StateError('Firebase sign-in returned no user');
+    // Keep the self-declared phone on this device only. Never treat it as
+    // verified identity or expose it in the public profile.
+    await prefs.setString('wateelgram.device_phone', normalizedPhone);
 
-    // Refresh the Firebase ID token before sending it to Supabase.
-    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
-    // restricts it to this Firebase project and this token's UID.
-    await user.getIdToken(true);
-    final cleanName = displayName.trim();
-    if (cleanName.isEmpty || cleanName.length > 80) {
-      throw StateError('invalid_display_name');
-    }
-    await user.updateDisplayName(cleanName);
     final existing = await client.from('profiles')
         .select('id').eq('id', user.uid).maybeSingle();
     if (existing == null) {
       await client.from('profiles').insert({
         'id': user.uid,
         'username': 'u${user.uid}',
-        'display_name': cleanName,
+        'display_name': 'مستخدم جديد',
         'preferred_locale': 'ar',
       });
-    } else {
-      await client.from('profiles').update({'display_name': cleanName})
-          .eq('id', user.uid);
     }
-    _verificationId = null;
-    return response;
   }
 
-  Future<void> signOut() => auth.signOut();
+  Future<String?> getSavedDevicePhone() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('wateelgram.device_phone');
+  }
+
+  Future<void> signOut() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('wateelgram.device_phone');
+    await auth.signOut();
+  }
 
   Future<Map<String, dynamic>> findUser(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');

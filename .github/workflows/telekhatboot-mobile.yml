@@ -6,6 +6,7 @@ on:
       - main
       - "project/telekhatboot-foundation"
       - "feature/wateelgram-rebuild"
+      - "feature/wateelgram-phone-only-device-auth"
     paths:
       - "apps/telekhatboot/mobile/**"
       - "projects/telekhatboot/firebase/**"
@@ -82,21 +83,24 @@ jobs:
                   old.unlink()
           print("Firebase Android package configured: com.telekhatboot.mobile")
           PY
-      - name: Create deterministic CI debug signing key for Firebase Phone Auth
+      - name: Apply Wateelgram launcher icon
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias AndroidDebugKey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-      - name: Print Android signing fingerprints for Firebase Phone Auth
-        run: cd android && ./gradlew signingReport
+          mkdir -p android/app/src/main/res/mipmap-anydpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable
+          cp android-icons/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+          cp android-icons/ic_launcher_foreground.xml android/app/src/main/res/drawable/wateelgram_launcher_foreground.xml
+          cat > android/app/src/main/res/values/wateelgram_icon.xml <<'EOF'
+          <resources>
+              <color name="wateelgram_icon_bg">#0B1F33</color>
+          </resources>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/wateelgram_icon_bg"/>
+              <foreground android:drawable="@drawable/wateelgram_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          echo "Wateelgram branded launcher icon installed"
       - name: Ensure INTERNET permission in the release manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
