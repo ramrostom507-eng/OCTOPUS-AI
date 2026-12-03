@@ -18,6 +18,43 @@ paths:
       responses:
         "200":
           description: Supported language list
+  /v1/auth/signup:
+    post:
+      summary: Create a Supabase Auth account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "201": { description: Account created or email confirmation required }
+        "400": { description: Invalid request or sign-up rejected }
+        "503": { description: Supabase Auth is not configured }
+  /v1/auth/signin:
+    post:
+      summary: Sign in with email and password; returns a short-lived access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200": { description: Authenticated session; access token is returned to the caller }
+        "400": { description: Invalid request }
+        "401": { description: Credentials invalid or email confirmation required }
+        "503": { description: Supabase Auth is not configured }
   /v1/api-keys:
     post:
       summary: Create an API key for the authenticated user
