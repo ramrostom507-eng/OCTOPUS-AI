@@ -28,19 +28,22 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config wrangler.wateel-translate.jsonc
-      - name: Verify live website HTML
+      - name: Verify live website and Gemini configuration
         shell: bash
         run: |
           set -euo pipefail
-          url="https://wateel-translate-web.syria-realestate-platform.workers.dev/"
+          site_url="https://wateel-translate-web.syria-realestate-platform.workers.dev/"
+          health_url="https://usfqobzmlsdoamjylbhe.supabase.co/functions/v1/health"
           for attempt in {1..12}; do
-            if curl --fail --silent --show-error "$url" -o /tmp/wateel-live.html; then
-              grep -q '<title>واتييل | منصة الترجمة</title>' /tmp/wateel-live.html
-              grep -q 'كل اللغات، أقرب إليك.' /tmp/wateel-live.html
-              echo "WATEEL live HTML smoke test passed."
-              exit 0
+            if curl --fail --silent --show-error "$site_url" -o /tmp/wateel-live.html; then
+              break
             fi
             sleep 5
           done
-          echo "WATEEL live website did not pass the HTTP smoke test."
-          exit 1
+          grep -q '<title>واتييل | منصة الترجمة</title>' /tmp/wateel-live.html
+          grep -q 'كل اللغات، أقرب إليك.' /tmp/wateel-live.html
+          public_key="$(grep -oE 'const PUBLIC_KEY="[^"]+"' /tmp/wateel-live.html | cut -d '"' -f 2)"
+          test -n "$public_key"
+          health="$(curl --fail --silent --show-error -H "apikey: $public_key" "$health_url")"
+          echo "$health" | jq -e '.status == "operational" and .capabilities.provider_configured == true' >/dev/null
+          echo "WATEEL website is live and Gemini provider configuration is present."
