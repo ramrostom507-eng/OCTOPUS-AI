@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
@@ -128,9 +127,9 @@ class BackendUnavailableScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 t(
-                  'تحقق من إعدادات Firebase وSupabase واتصال الإنترنت، ثم أعد تشغيل التطبيق. لم نعرض محادثات تجريبية حتى لا تختلط عليك بالحقيقية.',
-                  'Check Firebase and Supabase configuration and your internet connection, then restart the app. Demo chats are hidden so they cannot be mistaken for real conversations.',
-                  'Vérifiez la configuration Firebase et Supabase ainsi que votre connexion, puis redémarrez l’application. Les conversations de démonstration sont masquées.',
+                  'تحقق من إعدادات Supabase واتصال الإنترنت، ثم أعد تشغيل التطبيق. لم نعرض محادثات تجريبية حتى لا تختلط عليك بالحقيقية.',
+                  'Check Supabase configuration and your internet connection, then restart the app. Demo chats are hidden so they cannot be mistaken for real conversations.',
+                  'Vérifiez la configuration Supabase ainsi que votre connexion, puis redémarrez l’application. Les conversations de démonstration sont masquées.',
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -150,7 +149,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<firebase_auth.User?>(
+    return StreamBuilder<AuthState>(
       stream: backend.authChanges,
       builder: (context, snapshot) {
         if (backend.currentUser != null) {
@@ -200,11 +199,11 @@ class _AuthScreenState extends State<AuthScreen> {
       // controller fallback so the button never depends on a nullable callback.
       final phone = _normalizedPhone ?? _phone.text;
       if (phone.trim().isEmpty) throw StateError('invalid_phone');
-      final autoVerified = await widget.backend.sendPhoneOtp(
+      await widget.backend.sendPhoneOtp(
         phone,
         displayName: displayName,
       );
-      if (mounted && !autoVerified) setState(() => _codeSent = true);
+      if (mounted) setState(() => _codeSent = true);
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
@@ -235,15 +234,15 @@ class _AuthScreenState extends State<AuthScreen> {
         return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
       case AuthErrorKind.smsNotConfigured:
         return t(
-          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Firebase.',
-          'Phone verification is not enabled in the Firebase project.',
-          'La vérification par téléphone n’est pas activée dans le projet Firebase.',
+          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Supabase أو لم يُضبط مزوّد الرسائل.',
+          'Phone verification is not enabled in Supabase or its SMS provider is not configured.',
+          'La vérification par téléphone n’est pas activée dans Supabase ou son fournisseur SMS n’est pas configuré.',
         );
       case AuthErrorKind.smsSendFailed:
         return t(
-          'تعذر على Firebase إرسال رمز التحقق. تحقق من إعدادات الهاتف والرقم.',
-          'Firebase could not send the verification code. Check phone settings and the number.',
-          'Firebase n’a pas pu envoyer le code. Vérifiez les paramètres et le numéro.',
+          'تعذر إرسال رمز التحقق عبر مزوّد الرسائل. تحقق من إعداداته والرقم.',
+          'The SMS provider could not send the verification code. Check its settings and the number.',
+          'Le fournisseur SMS n’a pas pu envoyer le code. Vérifiez ses paramètres et le numéro.',
         );
       case AuthErrorKind.rateLimited:
         return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
