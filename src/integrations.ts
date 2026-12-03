@@ -47,8 +47,11 @@ export const integrationBlueprints: IntegrationBlueprint[] = [
       "messaging.conversations.list",
       "messaging.translation.request"
     ],
-    state: "adapter_required",
+    state: "gateway_implemented_unverified",
     notes: [
+      "OCTOPUS gateway route implemented but upstream connectivity is not yet verified: POST /v1/integrations/wateelgram/session validates a delegated Firebase ID token via Wateelgram Supabase Auth.",
+      "Configure WATEELGRAM_SUPABASE_URL and WATEELGRAM_SUPABASE_PUBLISHABLE_KEY as Worker secrets/vars before this route can validate sessions.",
+      "The initial adapter is identity-validation only; it does not read profiles, conversations, message metadata, message bodies, or encrypted envelopes.",
       "Wateelgram is located in apps/telekhatboot/ inside this OCTOPUS-AI repository; it is not a separate GitHub repository.",
       "The current app authenticates users with Firebase Phone Auth and uses a Firebase ID token with its dedicated Supabase project.",
       "No Wateelgram-specific OCTOPUS gateway route or runtime adapter is implemented yet.",
