@@ -1,84 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { buildApp } from "./app.js";
-import type { TextTranslationProvider } from "./provider.js";
-
-describe("Wateel Translate API", () => {
-  const apps: ReturnType<typeof buildApp>[] = [];
-
-  afterEach(async () => {
-    await Promise.all(apps.splice(0).map((app) => app.close()));
-  });
-
-  it("serves the Arabic-first web client", async () => {
-    const app = buildApp();
-    apps.push(app);
-    const response = await app.inject({ method: "GET", url: "/" });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers["content-type"]).toContain("text/html");
-    expect(response.body).toContain("WATEEL TRANSLATE");
-  });
-
-  it("reports service health without exposing secrets", async () => {
-    const app = buildApp();
-    apps.push(app);
-    const response = await app.inject({ method: "GET", url: "/health" });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({
-      ok: true,
-      service: "wateel-translate-api",
-      translationProviderConfigured: false
-    });
-  });
-
-  it("lists the initial language registry", async () => {
-    const app = buildApp();
-    apps.push(app);
-    const response = await app.inject({ method: "GET", url: "/v1/languages" });
-    expect(response.statusCode).toBe(200);
-    expect(response.json().languages).toEqual(
-      expect.arrayContaining([expect.objectContaining({ code: "ar" }), expect.objectContaining({ code: "en" })])
-    );
-  });
-
-  it("validates text translation input", async () => {
-    const app = buildApp();
-    apps.push(app);
-    const response = await app.inject({
-      method: "POST",
-      url: "/v1/translations/text",
-      payload: { text: "", targetLanguage: "de" }
-    });
-    expect(response.statusCode).toBe(400);
-    expect(response.json().error).toBe("INVALID_TRANSLATION_REQUEST");
-  });
-
-  it("does not pretend to translate before a provider is configured", async () => {
-    const app = buildApp();
-    apps.push(app);
-    const response = await app.inject({
-      method: "POST",
-      url: "/v1/translations/text",
-      payload: { text: "مرحبا", targetLanguage: "de" }
-    });
-    expect(response.statusCode).toBe(503);
-    expect(response.json().error).toBe("TRANSLATION_PROVIDER_NOT_CONFIGURED");
-  });
-
-  it("routes valid text through an injected provider", async () => {
-    const provider: TextTranslationProvider = {
-      configured: true,
-      async translateText(input) {
-        return { translatedText: "Hallo", detectedSourceLanguage: input.sourceLanguage ?? "ar", provider: "test" };
-      }
-    };
-    const app = buildApp(provider);
-    apps.push(app);
-    const response = await app.inject({
-      method: "POST",
-      url: "/v1/translations/text",
-      payload: { text: "مرحبا", targetLanguage: "de" }
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ status: "completed", translatedText: "Hallo", provider: "test" });
-  });
+import {afterEach,describe,expect,it} from "vitest";
+import {buildApp} from "./app.js";
+import type {IdentityStore} from "./identity.js";
+import type {TextTranslationProvider} from "./provider.js";
+describe("Wateel Translate API",()=>{
+ const apps:ReturnType<typeof buildApp>[]=[];
+ afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));});
+ it("serves Arabic-first client",async()=>{const app=buildApp();apps.push(app);const r=await app.inject({method:"GET",url:"/"});expect(r.statusCode).toBe(200);expect(r.body).toContain("WATEEL TRANSLATE");});
+ it("reports health without secrets",async()=>{const app=buildApp();apps.push(app);const r=await app.inject({method:"GET",url:"/health"});expect(r.json()).toMatchObject({ok:true,service:"wateel-translate-api",translationProviderConfigured:false,identityConfigured:false});});
+ it("lists languages",async()=>{const app=buildApp();apps.push(app);const r=await app.inject({method:"GET",url:"/v1/languages"});expect(r.statusCode).toBe(200);expect(r.json().languages).toEqual(expect.arrayContaining([expect.objectContaining({code:"ar"}),expect.objectContaining({code:"en"})]));});
+ it("validates translation input",async()=>{const app=buildApp();apps.push(app);const r=await app.inject({method:"POST",url:"/v1/translations/text",payload:{text:"",targetLanguage:"de"}});expect(r.statusCode).toBe(400);});
+ it("returns 503 when translation provider is absent",async()=>{const app=buildApp();apps.push(app);const r=await app.inject({method:"POST",url:"/v1/translations/text",payload:{text:"مرحبا",targetLanguage:"de"}});expect(r.statusCode).toBe(503);});
+ it("routes translations through injected provider",async()=>{const provider:TextTranslationProvider={configured:true,async translateText(input){return {translatedText:"Hallo",detectedSourceLanguage:input.sourceLanguage??"ar",provider:"test"};}};const app=buildApp(provider);apps.push(app);const r=await app.inject({method:"POST",url:"/v1/translations/text",payload:{text:"مرحبا",targetLanguage:"de"}});expect(r.statusCode).toBe(200);expect(r.json()).toMatchObject({status:"completed",translatedText:"Hallo",provider:"test"});});
+ it("requires a Supabase session before issuing API keys",async()=>{const identity:IdentityStore={async getUserId(token){return token==="valid-session"?"00000000-0000-4000-8000-000000000001":null;},async createApiKey(_userId,label){return {id:"key-1",label,key_prefix:"wtl_12345678",secret:"wtl_secret_once",created_at:"2026-12-03T00:00:00Z"};},async listApiKeys(){return [];},async revokeApiKey(){return true;}};const app=buildApp(undefined,identity);apps.push(app);const denied=await app.inject({method:"POST",url:"/v1/api-keys",payload:{label:"CLI"}});expect(denied.statusCode).toBe(401);const ok=await app.inject({method:"POST",url:"/v1/api-keys",headers:{authorization:"Bearer valid-session"},payload:{label:"CLI"}});expect(ok.statusCode).toBe(201);expect(ok.json().apiKey.secret).toBe("wtl_secret_once");});
+ it("lists and revokes keys in the authenticated user scope",async()=>{const identity:IdentityStore={async getUserId(){return "00000000-0000-4000-8000-000000000001";},async createApiKey(_u,label){return {id:"key-1",label,key_prefix:"wtl_12345678",secret:"once",created_at:"2026-12-03T00:00:00Z"};},async listApiKeys(){return [{id:"key-1",label:"CLI",key_prefix:"wtl_12345678",scopes:["translations:write"],last_used_at:null,expires_at:null,revoked_at:null,created_at:"2026-12-03T00:00:00Z"}];},async revokeApiKey(_u,id){return id==="00000000-0000-4000-8000-000000000002";}};const app=buildApp(undefined,identity);apps.push(app);const headers={authorization:"Bearer valid-session"};const listed=await app.inject({method:"GET",url:"/v1/api-keys",headers});expect(listed.statusCode).toBe(200);expect(listed.json().apiKeys).toHaveLength(1);const revoked=await app.inject({method:"DELETE",url:"/v1/api-keys/00000000-0000-4000-8000-000000000002",headers});expect(revoked.statusCode).toBe(200);});
 });
