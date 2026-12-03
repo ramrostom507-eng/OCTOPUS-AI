@@ -1,0 +1,30 @@
+name: Deploy WATEEL Translate Web to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - feat/wateel-translate-foundation
+    paths:
+      - "projects/wateel-translate/service/public/**"
+      - "wrangler.wateel-translate.jsonc"
+      - ".github/workflows/deploy-wateel-pages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wateel-translate-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WATEEL Translate
+        uses: actions/checkout@v4
+      - name: Deploy standalone WATEEL website
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.wateel-translate.jsonc
