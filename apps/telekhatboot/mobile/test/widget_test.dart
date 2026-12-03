@@ -36,7 +36,7 @@ void main() {
     await tester.pumpWidget(const TelekhatbootApp());
 
     expect(find.text('TELEKHATBOOT'), findsOneWidget);
-    expect(find.text('تعذر تهيئة الاتصال بالخادم.'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     expect(find.text('ليلى'), findsNothing);
     expect(find.text('المحادثات'), findsNothing);
   });
