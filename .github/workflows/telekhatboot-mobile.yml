@@ -88,6 +88,7 @@ jobs:
           set -euo pipefail
           mkdir -p android/app/src/main/res/mipmap-anydpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable
           cp android-icons/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+          cp android-icons/ic_launcher_foreground.xml android/app/src/main/res/drawable/wateelgram_launcher_foreground.xml
           cat > android/app/src/main/res/values/wateelgram_icon.xml <<'EOF'
           <resources>
               <color name="wateelgram_icon_bg">#0B1F33</color>
@@ -96,7 +97,7 @@ jobs:
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@color/wateelgram_icon_bg"/>
-              <foreground android:drawable="@mipmap/ic_launcher"/>
+              <foreground android:drawable="@drawable/wateelgram_launcher_foreground"/>
           </adaptive-icon>
           EOF
           echo "Wateelgram branded launcher icon installed"
