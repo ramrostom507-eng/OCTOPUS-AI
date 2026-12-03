@@ -1,9 +1,24 @@
-// The stable SDK currently deprecates the Material import; keep tests aligned with the app until the replacement stabilizes.
-// ignore: deprecated_member_use
+// The stable SDK currently marks this Material import deprecated.
+ // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
 import 'package:telekhatboot/telekhatboot_backend.dart';
+
+Widget previewApp() {
+  var locale = const Locale('ar');
+  return StatefulBuilder(
+    builder: (context, setState) => MaterialApp(
+      home: Directionality(
+        textDirection: locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        child: InboxScreen(
+          locale: locale,
+          onLocaleChanged: (next) => setState(() => locale = next),
+        ),
+      ),
+    ),
+  );
+}
 
 void main() {
   test('normalizes international phone numbers with Arabic and Persian digits', () {
@@ -17,16 +32,20 @@ void main() {
     expect(() => normalizeInternationalPhone('+963abc123456'), throwsArgumentError);
   });
 
+  testWidgets('does not show demo chats when the backend is unavailable', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: BackendUnavailableScreen(
+        locale: Locale('ar'),
+        onLocaleChanged: _noopLocaleChange,
+      ),
+    ));
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(find.text('ليلى'), findsNothing);
+    expect(find.text('المحادثات'), findsNothing);
+  });
 
-  testWidgets('can select Arabic and render the inbox RTL', (tester) async {
-    await tester.pumpWidget(const TelekhatbootApp());
-
-    expect(find.text('TELEKHATBOOT'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.language));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('العربية'));
-    await tester.pumpAndSettle();
-
+  testWidgets('can render the inbox preview RTL for visual tests', (tester) async {
+    await tester.pumpWidget(previewApp());
     expect(find.text('المحادثات'), findsOneWidget);
     expect(find.text('ليلى'), findsOneWidget);
     final appDirection = tester.widget<Directionality>(
@@ -38,28 +57,26 @@ void main() {
     expect(appDirection.textDirection, TextDirection.rtl);
   });
 
-  testWidgets('switches the inbox to English and LTR', (tester) async {
-    await tester.pumpWidget(const TelekhatbootApp());
-
+  testWidgets('preview switches to English and LTR', (tester) async {
+    await tester.pumpWidget(previewApp());
     await tester.tap(find.byIcon(Icons.language));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-
     expect(find.text('Chats'), findsOneWidget);
     expect(find.text('Layla'), findsOneWidget);
     expect(find.text('المحادثات'), findsNothing);
   });
 
-  testWidgets('switches the inbox to French', (tester) async {
-    await tester.pumpWidget(const TelekhatbootApp());
-
+  testWidgets('preview switches to French', (tester) async {
+    await tester.pumpWidget(previewApp());
     await tester.tap(find.byIcon(Icons.language));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
-
     expect(find.text('Messages'), findsOneWidget);
     expect(find.text('Leïla'), findsOneWidget);
   });
 }
+
+void _noopLocaleChange(Locale locale) {}
