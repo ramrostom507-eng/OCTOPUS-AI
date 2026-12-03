@@ -28,3 +28,19 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config wrangler.wateel-translate.jsonc
+      - name: Verify live website HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://wateel-translate-web.syria-realestate-platform.workers.dev/"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error "$url" -o /tmp/wateel-live.html; then
+              grep -q '<title>واتييل | منصة الترجمة</title>' /tmp/wateel-live.html
+              grep -q 'كل اللغات، أقرب إليك.' /tmp/wateel-live.html
+              echo "WATEEL live HTML smoke test passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "WATEEL live website did not pass the HTTP smoke test."
+          exit 1
