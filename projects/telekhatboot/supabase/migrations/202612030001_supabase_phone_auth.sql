@@ -97,6 +97,13 @@ begin
   if not exists (select 1 from public.profiles p where p.id = other_user_id) then
     raise exception 'recipient not found' using errcode = 'P0002';
   end if;
+  if exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_id = current_user_id and b.blocked_id = other_user_id)
+       or (b.blocker_id = other_user_id and b.blocked_id = current_user_id)
+  ) then
+    raise exception 'conversation unavailable' using errcode = '42501';
+  end if;
   low_id := least(current_user_id, other_user_id);
   high_id := greatest(current_user_id, other_user_id);
   insert into public.conversations (user_low, user_high)
