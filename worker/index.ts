@@ -610,7 +610,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
     const delegatedAuthorization = request.headers.get("authorization") ?? "";
     const token = delegatedAuthorization.startsWith("Bearer ") ? delegatedAuthorization.slice(7) : "";
-    if (token.length < 100 || token.length > 8192 || /\\s/.test(token)) {
+    if (token.length < 100 || token.length > 8192 || /\s/.test(token)) {
       return json({ ok: false, connected: false, stage: "session", error: "A valid Firebase ID token is required" }, 401, cors);
     }
     try {
