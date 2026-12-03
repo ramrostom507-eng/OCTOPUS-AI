@@ -80,7 +80,6 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect((runtime.DB as FakeD1).events).toHaveLength(1);
   });
 
-
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -90,18 +89,12 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect((init?.headers as Record<string, string>).authorization).toBe("Bearer delegated-user-jwt");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_QP4lSFt3-eSpMTTcOhReMw_2AMZn8U8");
-      return new Response(JSON.stringify({ reply: "مرحباً" }), {
-        status: 200, headers: { "content-type": "application/json" },
-      });
+      return new Response(JSON.stringify({ reply: "مرحباً" }), { status: 200, headers: { "content-type": "application/json" } });
     });
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
       method: "POST",
-      headers: {
-        authorization: "Bearer delegated-user-jwt",
-        origin: "https://ramrostom507-eng.github.io",
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer delegated-user-jwt", origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
       body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000", reply_language: "ar", attachments: [] }),
     }, "198.51.100.31"), runtime);
     expect(response.status).toBe(200);
@@ -109,16 +102,12 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(response.headers.get("access-control-allow-origin")).toBe("https://ramrostom507-eng.github.io");
     expect(await response.json()).toEqual({ reply: "مرحباً" });
     expect(upstreamFetch).toHaveBeenCalledTimes(1);
-    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
-      action: "chatmalik.request_forwarded",
-      subject: "http:200",
-    });
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({ action: "chatmalik.request_forwarded", subject: "http:200" });
   });
 
   it("rejects ChatMALIK gateway calls without a delegated user token", async () => {
     const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
-      method: "POST",
-      headers: { origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
+      method: "POST", headers: { origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
       body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000" }),
     }, "198.51.100.32"), env());
     expect(response.status).toBe(401);
@@ -127,11 +116,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
   it("rejects unapproved browser origins on the ChatMALIK gateway", async () => {
     const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
       method: "POST",
-      headers: {
-        authorization: "Bearer delegated-user-jwt",
-        origin: "https://evil.example",
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer delegated-user-jwt", origin: "https://evil.example", "content-type": "application/json" },
       body: JSON.stringify({ conversation_id: "123e4567-e89b-42d3-a456-426614174000" }),
     }, "198.51.100.33"), env());
     expect(response.status).toBe(403);
@@ -139,8 +124,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
 
   it("answers ChatMALIK CORS preflight for approved app origins", async () => {
     const response = await worker.fetch(request("/v1/integrations/chatmalik/execute", {
-      method: "OPTIONS",
-      headers: { origin: "https://ramrostom507-eng.github.io" },
+      method: "OPTIONS", headers: { origin: "https://ramrostom507-eng.github.io" },
     }, "198.51.100.34"), env());
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
@@ -151,28 +135,19 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect((init?.headers as Record<string, string>).authorization).toBe("Bearer omnivex-user-jwt");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_YE7YY3zHSsYiqiuAt3v2wQ_kPYCOgB3");
-      return new Response(JSON.stringify({ answer: "تحليل تجريبي", citations: [] }), {
-        status: 200, headers: { "content-type": "application/json" },
-      });
+      return new Response(JSON.stringify({ answer: "تحليل تجريبي", citations: [] }), { status: 200, headers: { "content-type": "application/json" } });
     });
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
       method: "POST",
-      headers: {
-        authorization: "Bearer omnivex-user-jwt",
-        origin: "https://ramrostom507-eng.github.io",
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer omnivex-user-jwt", origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
       body: JSON.stringify({ prompt: "حلل سوق الأجهزة المنزلية", mode: "business_analysis" }),
     }, "198.51.100.35"), runtime);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-octopus-arm")).toBe("omnivex");
     expect(await response.json()).toMatchObject({ answer: "تحليل تجريبي" });
     expect(upstreamFetch).toHaveBeenCalledTimes(1);
-    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
-      action: "omnivex.ai_forwarded",
-      subject: "http:200",
-    });
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({ action: "omnivex.ai_forwarded", subject: "http:200" });
   });
 
   it("rejects malformed OMNIVEX payloads before contacting Supabase", async () => {
@@ -180,11 +155,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
       method: "POST",
-      headers: {
-        authorization: "Bearer omnivex-user-jwt",
-        origin: "https://ramrostom507-eng.github.io",
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer omnivex-user-jwt", origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
       body: JSON.stringify({ prompt: " " }),
     }, "198.51.100.36"), env());
     expect(response.status).toBe(400);
@@ -193,8 +164,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
 
   it("answers OMNIVEX CORS preflight for approved app origins", async () => {
     const response = await worker.fetch(request("/v1/integrations/omnivex/execute", {
-      method: "OPTIONS",
-      headers: { origin: "https://ramrostom507-eng.github.io" },
+      method: "OPTIONS", headers: { origin: "https://ramrostom507-eng.github.io" },
     }, "198.51.100.37"), env());
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
@@ -205,28 +175,19 @@ describe("OCTOPUS Cloudflare Worker", () => {
     const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect((init?.headers as Record<string, string>).authorization).toBe("Bearer maksa-user-jwt");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_Iwd05yggg2IZUPJrnY3L6w_WoIJgERM");
-      return new Response(JSON.stringify({ answer: "إجابة مكسب الذكي", sources: [] }), {
-        status: 200, headers: { "content-type": "application/json" },
-      });
+      return new Response(JSON.stringify({ answer: "إجابة مكسب الذكي", sources: [] }), { status: 200, headers: { "content-type": "application/json" } });
     });
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/maksa-arab/execute", {
       method: "POST",
-      headers: {
-        authorization: "Bearer maksa-user-jwt",
-        origin: "https://ramrostom507-eng.github.io",
-        "content-type": "application/json",
-      },
+      headers: { authorization: "Bearer maksa-user-jwt", origin: "https://ramrostom507-eng.github.io", "content-type": "application/json" },
       body: JSON.stringify({ question: "ما أفضل الأسواق لتصدير زيت الزيتون؟", language: "ar", platform: "MAKSA ARAB" }),
     }, "198.51.100.38"), runtime);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-octopus-arm")).toBe("maksa-arab");
     expect(await response.json()).toMatchObject({ answer: "إجابة مكسب الذكي" });
     expect(upstreamFetch).toHaveBeenCalledTimes(1);
-    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
-      action: "maksa.ai_forwarded",
-      subject: "http:200",
-    });
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({ action: "maksa.ai_forwarded", subject: "http:200" });
   });
 
   it("serves only approved WOW MARKET catalog fields through the public gateway", async () => {
@@ -237,23 +198,17 @@ describe("OCTOPUS Cloudflare Worker", () => {
       expect(url.searchParams.get("select")).toBe("id,title,category,description,price,image_url,created_at");
       expect(url.searchParams.get("limit")).toBe("100");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_U1aejuWQ9ekHWxax0LRp8g_93U6nMxw");
-      return new Response(JSON.stringify([{ id: "p1", title: "منتج معتمد", status: "approved" }]), {
-        status: 200, headers: { "content-type": "application/json" },
-      });
+      return new Response(JSON.stringify([{ id: "p1", title: "منتج معتمد", status: "approved" }]), { status: 200, headers: { "content-type": "application/json" } });
     });
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/wow-market/catalog", {
-      method: "GET",
-      headers: { origin: "https://ramrostom507-eng.github.io" },
+      method: "GET", headers: { origin: "https://ramrostom507-eng.github.io" },
     }, "198.51.100.39"), runtime);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-octopus-arm")).toBe("wow-market");
     expect(await response.json()).toMatchObject([{ id: "p1", title: "منتج معتمد" }]);
     expect(upstreamFetch).toHaveBeenCalledTimes(1);
-    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
-      action: "wow_market.catalog_read",
-      subject: "http:200",
-    });
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({ action: "wow_market.catalog_read", subject: "http:200" });
   });
 
   it("serves only approved Syria real-estate listings through the public gateway", async () => {
@@ -265,33 +220,31 @@ describe("OCTOPUS Cloudflare Worker", () => {
       expect(url.searchParams.get("select")).toBe("*,listing_media(id,media_type,storage_path,alt_text,sort_order)");
       expect(url.searchParams.get("limit")).toBe("200");
       expect((init?.headers as Record<string, string>).apikey).toBe("sb_publishable_f0mnZcJCJFGQaASQx-Q4yw_5z-hSVWL");
-      return new Response(JSON.stringify([{ id: "listing-1", title: "شقة معتمدة", status: "approved" }]), {
-        status: 200, headers: { "content-type": "application/json" },
-      });
+      return new Response(JSON.stringify([{ id: "listing-1", title: "شقة معتمدة", status: "approved" }]), { status: 200, headers: { "content-type": "application/json" } });
     });
     vi.stubGlobal("fetch", upstreamFetch);
     const response = await worker.fetch(request("/v1/integrations/syria-real-estate/listings", {
-      method: "GET",
-      headers: { origin: "https://ramrostom507-eng.github.io" },
+      method: "GET", headers: { origin: "https://ramrostom507-eng.github.io" },
     }, "198.51.100.40"), runtime);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-octopus-arm")).toBe("syria-real-estate");
     expect(await response.json()).toMatchObject([{ id: "listing-1", title: "شقة معتمدة" }]);
     expect(upstreamFetch).toHaveBeenCalledTimes(1);
-    expect((runtime.DB as FakeD1).events[0]).toMatchObject({
-      action: "syria_real_estate.approved_listings_read",
-      subject: "http:200",
-    });
+    expect((runtime.DB as FakeD1).events[0]).toMatchObject({ action: "syria_real_estate.approved_listings_read", subject: "http:200" });
   });
 
-  it("exposes the five-arm inventory only to authenticated callers", async () => {
+  it("exposes the integration inventory only to authenticated callers", async () => {
     const runtime = env();
     const denied = await worker.fetch(request("/v1/integrations"), runtime);
     expect(denied.status).toBe(401);
 
     const response = await worker.fetch(request("/v1/integrations", { headers: auth }, "198.51.100.21"), runtime);
     expect(response.status).toBe(200);
-    const data = await response.json() as { status: string; liveRoutingEnabled: boolean; activeIntegrations: string[]; pendingIntegrations: string[]; integrations: Array<{ id: string; state: string }> };
+    const data = await response.json() as {
+      status: string; liveRoutingEnabled: boolean; activeIntegrations: string[];
+      pendingIntegrations: string[]; unverifiedIntegrations: string[];
+      integrations: Array<{ id: string; state: string }>;
+    };
     expect(data.status).toBe("gateway_routes_implemented_unverified");
     expect(data.liveRoutingEnabled).toBe(false);
     expect(data.gatewayRoutesImplemented).toBe(true);
@@ -300,11 +253,12 @@ describe("OCTOPUS Cloudflare Worker", () => {
     expect(data.unverifiedIntegrations).toEqual([
       "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
-    expect(data.pendingIntegrations).toEqual([]);
+    expect(data.pendingIntegrations).toEqual(["wateel-translate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
-      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
+      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate", "wateel-translate"
     ]);
-    expect(data.integrations.every((arm) =>
+    expect(data.integrations.find((arm) => arm.id === "wateel-translate")?.state).toBe("adapter_required");
+    expect(data.integrations.filter((arm) => arm.id !== "wateel-translate").every((arm) =>
       arm.state === "gateway_implemented_unverified"
     )).toBe(true);
   });
