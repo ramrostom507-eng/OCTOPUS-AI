@@ -1,0 +1,26 @@
+name: Wateel Translate API
+on:
+  push:
+    paths:
+      - "projects/wateel-translate/**"
+      - ".github/workflows/wateel-translate.yml"
+  pull_request:
+    paths:
+      - "projects/wateel-translate/**"
+      - ".github/workflows/wateel-translate.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/wateel-translate/service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: projects/wateel-translate/service/package.json
+      - run: npm install
+      - run: npm test
+      - run: npm run build
