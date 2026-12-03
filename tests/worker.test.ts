@@ -306,7 +306,7 @@ describe("OCTOPUS Cloudflare Worker", () => {
     ]);
     expect(data.pendingIntegrations).toEqual(["wateel-translate"]);
     expect(data.integrations.map((arm) => arm.id)).toEqual([
-      "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate", "wateel-translate"
+      "wateel-translate", "chatmalik", "omnivex", "maksa-arab", "wow-market", "syria-real-estate"
     ]);
     expect(data.integrations.find((arm) => arm.id === "wateel-translate")?.state).toBe("adapter_required");
     expect(data.integrations.filter((arm) => arm.id !== "wateel-translate").every((arm) =>
