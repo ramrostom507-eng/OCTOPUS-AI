@@ -2,16 +2,14 @@
 
 Flutter Android/iOS starter with Arabic RTL, English and French UI.
 
-## Phone sign-in
+## Phone-only device sign-in
 
-- The app requests a display name and international phone number.
-- Firebase Authentication sends and verifies the SMS one-time password (OTP).
-- Supabase is used for application data, profiles, conversations, message envelopes and Realtime.
-- The Firebase ID token is passed to Supabase as the third-party access token.
-- The app persists the Firebase session on the device.
-- No email address or password is required for the user-facing sign-in flow.
-
-Firebase Phone Auth must be enabled in the Firebase Console. The Android app must be registered with package ID \`com.telekhatboot.mobile\`, and the signing certificate SHA fingerprints must be configured.
+- The app asks for an international phone number only. No password, SMS, OTP, email, or display-name form is shown.
+- Firebase Anonymous Authentication creates a device-bound Firebase identity; Firebase persists that session on the device.
+- The entered phone number is self-declared and stored only in local app preferences. It is not verified, not used as a trusted identity claim, and is not published in the profile.
+- The account cannot be recovered on another device or after app data is cleared unless a recovery method is added later. Signing out also removes the locally saved phone label.
+- Enable **Anonymous** under Firebase Console → Authentication → Sign-in method. Phone provider enablement is not required for this flow.
+- Supabase uses the Firebase ID token as its third-party access token. The Firebase issuer/audience restrictions in the Supabase RLS migration remain required.
 
 ## Messaging status
 
@@ -23,18 +21,18 @@ The conversation screen deliberately does not send messages yet. The database st
 
 The app initializes Firebase and the dedicated WATEELGRAM Supabase project. Never place a Supabase secret/service-role key in the mobile app.
 
-Supabase trusts Firebase Auth through the Third-Party Auth integration. Firebase custom claim \`role=authenticated\` is assigned by the Firebase callable function in \`projects/telekhatboot/firebase/functions\`. That function must be deployed before database operations can work.
+Supabase trusts Firebase Auth through the Third-Party Auth integration. Confirm the Firebase project issuer and audience match the restrictive RLS policies before testing database operations.
 
-The initial UUID-based schema is preserved as the original migration. The follow-up migration \`202611300001_firebase_phone_identity.sql\` converts the empty tables to Firebase UID text identities and was applied to the live WATEELGRAM project on 2026-11-30. Keep RLS enabled.
+The initial UUID-based schema is preserved as the original migration. The follow-up migration `202611300001_firebase_phone_identity.sql` converts the empty tables to Firebase UID text identities; `202611300002_firebase_anon_rls.sql` allows the configured Firebase JWT to use the intended RLS policies. Keep RLS enabled.
 
 ## Checks and Android test build
 
 From this directory:
 
-\`\`\`sh
+```sh
 flutter pub get
 flutter analyze
 flutter test
-\`\`\`
+```
 
-GitHub Actions generates the Android project with application ID \`com.telekhatboot.mobile\`, copies the Firebase config, and uploads a development APK as the \`telekhatboot-android-apk\` artifact when the release build succeeds. A successful APK build does not mean the app is ready for public launch.
+GitHub Actions generates the Android project with application ID `com.telekhatboot.mobile`, copies the Firebase config, and uploads a development APK as the `telekhatboot-android-apk` artifact when the release build succeeds. A successful APK build does not mean the app is ready for public launch.
