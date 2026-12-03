@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Firebase verifies phone ownership; Supabase uses the Firebase ID token
-/// to authorize database, Storage and Realtime requests.
+/// Firebase anonymous sessions provide device-bound identity; Supabase uses
+/// the Firebase ID token to authorize database, Storage and Realtime requests.
 class TelekhatbootBackendConfig {
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
