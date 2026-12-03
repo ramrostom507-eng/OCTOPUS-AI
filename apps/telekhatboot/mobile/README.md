@@ -1,17 +1,17 @@
-# WAYTELGRM mobile starter
+# WATEELGRAM mobile app
 
-Flutter Android/iOS starter with Arabic RTL, English and French UI.
+Flutter Android/iOS app with Arabic RTL, English and French UI.
 
 ## Phone sign-in
 
-- The app requests a display name and international phone number.
-- Firebase Authentication sends and verifies the SMS one-time password (OTP).
-- Supabase is used for application data, profiles, conversations, message envelopes and Realtime.
-- The Firebase ID token is passed to Supabase as the third-party access token.
-- The app persists the Firebase session on the device.
-- No email address or password is required for the user-facing sign-in flow.
+- The app asks for a display name and an international phone number.
+- Supabase Auth sends and verifies the SMS one-time password (OTP).
+- Supabase Auth owns the account, UUID identity and persistent session.
+- The same Supabase session authorizes database, Storage and Realtime requests.
+- No Firebase SDK, Firebase ID token, or Firebase third-party-auth trust is used.
+- No email address or password is required in the user-facing sign-in flow.
 
-Firebase Phone Auth must be enabled in the Firebase Console. The Android app must be registered with package ID \`com.telekhatboot.mobile\`, and the signing certificate SHA fingerprints must be configured.
+Enable Phone in the Supabase project's Auth Providers settings and configure an SMS provider (for example Twilio, Vonage or MessageBird). Provider credentials and SMS charges are managed in Supabase/provider settings; never put provider secrets in the mobile app. Until a provider is configured, real SMS delivery cannot work.
 
 ## Messaging status
 
@@ -21,20 +21,20 @@ The conversation screen deliberately does not send messages yet. The database st
 
 ## Backend and database
 
-The app initializes Firebase and the dedicated WAYTELGRM Supabase project. Never place a Supabase secret/service-role key in the mobile app.
+The app initializes the dedicated Wateelgram Supabase project. The mobile app contains only the Supabase project URL and publishable key; never put a Supabase secret/service-role key in the mobile app.
 
-Supabase trusts Firebase Auth through the Third-Party Auth integration. Firebase custom claim \`role=authenticated\` is assigned by the Firebase callable function in \`projects/telekhatboot/firebase/functions\`. That function must be deployed before database operations can work.
+The schema keeps profile identifiers as text for compatibility, storing the Supabase Auth UUID as text. RLS policies authorize requests with `auth.uid()::text` and grant access only to the `authenticated` role. Keep RLS enabled.
 
-The initial UUID-based schema is preserved as the original migration. The follow-up migration \`202611300001_firebase_phone_identity.sql\` converts the empty tables to Firebase UID text identities and was applied to the live WAYTELGRM project on 2026-11-30. Keep RLS enabled.
+Explicitly expose the required `public` tables through Supabase Data API settings before using PostgREST. Keep grants least-privilege.
 
 ## Checks and Android test build
 
 From this directory:
 
-\`\`\`sh
+```sh
 flutter pub get
 flutter analyze
 flutter test
-\`\`\`
+```
 
-GitHub Actions generates the Android project with application ID \`com.telekhatboot.mobile\`, copies the Firebase config, and uploads a development APK as the \`telekhatboot-android-apk\` artifact when the release build succeeds. A successful APK build does not mean the app is ready for public launch.
+GitHub Actions generates the Android project with application ID `com.telekhatboot.mobile` and uploads a development APK artifact when the build succeeds. A successful APK build does not mean SMS delivery is configured or that the app is ready for public launch.
