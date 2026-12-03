@@ -66,6 +66,38 @@ paths:
       summary: Translate text using an active API key and quota
       security:
         - apiKeyBearer: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: Optional client-generated key (1-255 visible ASCII characters). Its SHA-256 hash is stored with a unique per-user constraint. Reuse returns 409; translated text and prior response bodies are not retained.
+          schema: { type: string, minLength: 1, maxLength: 255, pattern: '^[!-~]+
+              properties:
+                text: { type: string, minLength: 1, maxLength: 10000 }
+                sourceLanguage: { type: string, minLength: 2, maxLength: 20, description: Omit for automatic detection }
+                targetLanguage: { type: string, minLength: 2, maxLength: 20 }
+      responses:
+        "200": { description: Translation completed }
+        "400": { description: Invalid request }
+        "401": { description: Missing or invalid API key }
+        "403": { description: API key lacks translations:write scope }
+        "409": { description: Idempotency key was already used; no duplicate quota reservation or provider call is made }
+        "429": { description: No active quota or quota exhausted }
+        "502": { description: Provider or usage-metering failure }
+        "503": { description: Identity or provider not configured }
+components:
+  securitySchemes:
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Wateel API key
+      description: Server-issued Wateel API key; never use a Supabase service-role key here.
+    supabaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase Auth access token. Used only for API-key management routes.
+ }
       requestBody:
         required: true
         content:
