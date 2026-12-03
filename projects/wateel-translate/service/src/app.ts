@@ -6,16 +6,37 @@ import { UnconfiguredTranslationProvider } from "./provider.js";
 import { createHash } from "node:crypto";
 import { IdempotencyKeyConflictError } from "./idempotency.js";
 import type { IdentityStore } from "./identity.js";
+import type { AuthGateway } from "./auth.js";
 const translationSchema=z.object({text:z.string().trim().min(1).max(10_000),sourceLanguage:z.string().trim().min(2).max(20).optional(),targetLanguage:z.string().trim().min(2).max(20)}).strict();
 const createKeySchema=z.object({label:z.string().trim().min(1).max(80)}).strict();
+const authSchema=z.object({email:z.string().trim().email().max(254),password:z.string().min(8).max(128)}).strict();
 const keyIdSchema=z.string().uuid();
 const supportedLanguages=[{code:"ar",name:"العربية"},{code:"de",name:"Deutsch"},{code:"en",name:"English"},{code:"es",name:"Español"},{code:"fr",name:"Français"},{code:"tr",name:"Türkçe"}] as const;
 function bearerToken(header:string|undefined):string|null { if(!header)return null; return /^Bearer\s+([^\s]+)$/i.exec(header)?.[1]??null; }
-export function buildApp(provider:TextTranslationProvider=new UnconfiguredTranslationProvider(),identity?:IdentityStore) {
+export function buildApp(provider:TextTranslationProvider=new UnconfiguredTranslationProvider(),identity?:IdentityStore,authGateway?:AuthGateway) {
  const app=Fastify({logger:true,bodyLimit:64*1024}); const page=readFile(new URL("../public/index.html",import.meta.url),"utf8");
  app.get("/",async(_request,reply)=>{try{return reply.type("text/html; charset=utf-8").send(await page);}catch{return reply.code(500).send({error:"WEB_CLIENT_UNAVAILABLE"});}});
  app.get("/health",async()=>({ok:true,service:"wateel-translate-api",version:"0.3.0",translationProviderConfigured:provider.configured,identityConfigured:Boolean(identity)}));
  app.get("/v1/languages",async()=>({languages:supportedLanguages}));
+ app.post("/v1/auth/signup",async(request,reply)=>{
+  if(!authGateway)return reply.code(503).send({error:"AUTH_NOT_CONFIGURED"});
+  const parsed=authSchema.safeParse(request.body);if(!parsed.success)return reply.code(400).send({error:"INVALID_AUTH_REQUEST"});
+  try {
+   const result=await authGateway.signUp(parsed.data.email,parsed.data.password);
+   return reply.code(201).send(result.needsEmailConfirmation
+    ? {status:"confirmation_required",message:"Check your email to confirm the account, then sign in."}
+    : {status:"authenticated",accessToken:result.accessToken,expiresIn:result.expiresIn,userEmail:result.userEmail});
+  } catch {request.log.warn("Supabase sign-up request failed");return reply.code(400).send({error:"SIGN_UP_FAILED",message:"Could not create the account. Check the details or try signing in."});}
+ });
+ app.post("/v1/auth/signin",async(request,reply)=>{
+  if(!authGateway)return reply.code(503).send({error:"AUTH_NOT_CONFIGURED"});
+  const parsed=authSchema.safeParse(request.body);if(!parsed.success)return reply.code(400).send({error:"INVALID_AUTH_REQUEST"});
+  try {
+   const result=await authGateway.signIn(parsed.data.email,parsed.data.password);
+   return {status:"authenticated",accessToken:result.accessToken,expiresIn:result.expiresIn,userEmail:result.userEmail};
+  } catch {request.log.warn("Supabase sign-in request failed");return reply.code(401).send({error:"SIGN_IN_FAILED",message:"Email or password is incorrect, or email confirmation is still required."});}
+ });
+
  app.post("/v1/api-keys",async(request,reply)=>{
   if(!identity)return reply.code(503).send({error:"IDENTITY_NOT_CONFIGURED"});
   const token=bearerToken(request.headers.authorization); if(!token)return reply.code(401).send({error:"AUTHENTICATION_REQUIRED"});
