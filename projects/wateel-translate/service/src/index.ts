@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
+import { createProviderFromEnv } from "./provider.js";
 
-const app = buildApp();
+const app = buildApp(createProviderFromEnv());
 const port = Number(process.env.PORT ?? 8091);
 const host = process.env.HOST ?? "0.0.0.0";
 
