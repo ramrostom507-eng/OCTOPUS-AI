@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import Fastify from "fastify";
 import { z } from "zod";
 import type { TextTranslationProvider } from "./provider.js";
@@ -10,21 +11,30 @@ const translationSchema = z.object({
 }).strict();
 
 const supportedLanguages = [
-  { code: "ar", name: "Arabic" },
-  { code: "de", name: "German" },
+  { code: "ar", name: "العربية" },
+  { code: "de", name: "Deutsch" },
   { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "fr", name: "French" },
-  { code: "tr", name: "Turkish" }
+  { code: "es", name: "Español" },
+  { code: "fr", name: "Français" },
+  { code: "tr", name: "Türkçe" }
 ] as const;
 
 export function buildApp(provider: TextTranslationProvider = new UnconfiguredTranslationProvider()) {
   const app = Fastify({ logger: true, bodyLimit: 64 * 1024 });
+  const page = readFile(new URL("../public/index.html", import.meta.url), "utf8");
+
+  app.get("/", async (_request, reply) => {
+    try {
+      return reply.type("text/html; charset=utf-8").send(await page);
+    } catch {
+      return reply.code(500).send({ error: "WEB_CLIENT_UNAVAILABLE" });
+    }
+  });
 
   app.get("/health", async () => ({
     ok: true,
     service: "wateel-translate-api",
-    version: "0.1.0",
+    version: "0.2.0",
     translationProviderConfigured: provider.configured
   }));
 
