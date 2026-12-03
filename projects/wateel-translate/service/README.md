@@ -1,6 +1,6 @@
-# Wateel Translate API
+# Wateel Translate
 
-Independent API service for the Wateel Translate product. This service is isolated from OCTOPUS-AI runtime routes and is intended to receive its own deployment, environment variables, credentials, and Supabase project when persistence is introduced.
+Arabic-first web client and independent Fastify translation API. The service runs as its own process and does not require OCTOPUS-AI at runtime.
 
 ## Run locally
 
@@ -9,10 +9,23 @@ npm install
 npm run dev
 ```
 
-The service listens on port `8091` by default.
+Open `http://localhost:8091`. The service listens on port `8091` by default.
 
-## Endpoints
+## Configure a translation engine
 
+The first adapter supports any self-hosted or approved LibreTranslate-compatible endpoint. Configure these variables on the server only:
+
+- `WATEEL_TRANSLATION_PROVIDER=libretranslate`
+- `WATEEL_LIBRETRANSLATE_URL=https://your-approved-host/translate`
+- `WATEEL_LIBRETRANSLATE_API_KEY` (optional, if required by that server)
+
+Without these settings, the app still starts and serves its interface, but translation requests return HTTP 503. No fake/offline translations are generated. Do not put provider keys in browser code or commit them to Git.
+
+Before connecting a hosted provider, review its data-processing terms, region, retention, privacy policy, and spend limits. Text submitted for translation is sent to the configured provider.
+
+## API
+
+- `GET /` — Arabic-first web client.
 - `GET /health` — service health and provider configuration status.
 - `GET /v1/languages` — initial language registry (not a promise of feature-level language support).
 - `POST /v1/translations/text` — validated text translation API.
@@ -27,14 +40,17 @@ Example request:
 }
 ```
 
-## Current honest status
+Omit `sourceLanguage` for automatic detection.
 
-The API scaffold, validation, language registry, provider interface, and tests are implemented. No real translation provider is configured yet. Text translation intentionally returns HTTP 503 until a provider adapter and its server-side credentials are configured. No credentials or customer content are stored by this scaffold.
+## Validation
 
-## Next steps
+```bash
+npm test
+npm run build
+```
 
-1. Select and approve a translation provider and its data-processing terms.
-2. Add a server-side provider adapter and spend limits.
-3. Add Supabase Auth/PostgreSQL using a dedicated Wateel Translate project.
-4. Add usage metering, consent, retention, and deletion controls.
-5. Add image/OCR, documents, speech, and real-time call translation in separate phases.
+GitHub Actions runs the same test and build checks for changes to this project.
+
+## Current implementation boundary
+
+The web client, versioned OpenAPI contract, provider adapter interface, LibreTranslate-compatible adapter, and API tests are implemented in source. No provider endpoint or API key is configured; no live translation, database, customer authentication, billing, image OCR, documents, speech, or real-time calls are active yet.
