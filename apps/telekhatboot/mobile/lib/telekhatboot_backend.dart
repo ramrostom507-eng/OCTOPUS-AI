@@ -113,17 +113,37 @@ class TelekhatbootBackend {
 
   String _normalizePhone(String value) => normalizeInternationalPhone(value);
 
-  Future<void> sendPhoneOtp(String phone) async {
-    final completer = Completer<void>();
+  Future<bool> sendPhoneOtp(
+    String phone, {
+    required String displayName,
+  }) async {
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
+    final completer = Completer<bool>();
     await auth.verifyPhoneNumber(
       phoneNumber: _normalizePhone(phone),
       timeout: const Duration(seconds: 60),
       verificationCompleted: (credential) async {
         try {
-          await auth.signInWithCredential(credential);
-          if (!completer.isCompleted) completer.complete();
+          final response = await auth.signInWithCredential(credential);
+          final user = response.user ?? auth.currentUser;
+          if (user == null) {
+            throw StateError('Firebase sign-in returned no user');
+          }
+          await _ensureProfile(user, cleanName);
+          if (!completer.isCompleted) completer.complete(true);
         } catch (error, stack) {
-          if (!completer.isCompleted) completer.completeError(error, stack);
+          if (!completer.isCompleted) {
+            completer.completeError(error, stack);
+          } else {
+            try {
+              await auth.signOut();
+            } catch (_) {
+              // Preserve the original profile/bootstrap failure.
+            }
+          }
         }
       },
       verificationFailed: (error) {
@@ -131,14 +151,14 @@ class TelekhatbootBackend {
       },
       codeSent: (verificationId, resendToken) {
         _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
+        if (!completer.isCompleted) completer.complete(false);
       },
       codeAutoRetrievalTimeout: (verificationId) {
         _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
+        if (!completer.isCompleted) completer.complete(false);
       },
     );
-    await completer.future;
+    return completer.future;
   }
 
   Future<firebase_auth.UserCredential> verifyPhoneOtp({
@@ -162,30 +182,130 @@ class TelekhatbootBackend {
     final user = response.user ?? auth.currentUser;
     if (user == null) throw StateError('Firebase sign-in returned no user');
 
-    // Refresh the Firebase ID token before sending it to Supabase.
-    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
-    // restricts it to this Firebase project and this token's UID.
-    await user.getIdToken(true);
+    await _ensureProfile(user, displayName);
+    _verificationId = null;
+    return response;
+  }
+
+  Future<void> _ensureProfile(
+    firebase_auth.User user,
+    String displayName,
+  ) async {
     final cleanName = displayName.trim();
     if (cleanName.isEmpty || cleanName.length > 80) {
       throw StateError('invalid_display_name');
     }
+
+    // Refresh the Firebase ID token before the first Supabase profile request.
+    await user.getIdToken(true);
     await user.updateDisplayName(cleanName);
-    final existing = await client.from('profiles')
-        .select('id').eq('id', user.uid).maybeSingle();
+
+    final existing = await client
+        .from('profiles')
+        .select('id')
+        .eq('id', user.uid)
+        .maybeSingle();
     if (existing == null) {
+      final username = 'u' + user.uid.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '');
+      if (!RegExp(r'^[A-Za-z0-9_]{3,32}
+
+  Future<Map<String, dynamic>> findUser(String username) async {
+    final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');
+    if (!RegExp(r'^[A-Za-z0-9_]{3,32}$').hasMatch(normalized)) {
+      throw ArgumentError.value(username, 'username');
+    }
+    try {
+      final result = await client.rpc('search_profile_by_username',
+        params: {'search_username': normalized});
+      final List<dynamic> rows = result is List
+          ? result : (result == null ? <dynamic>[] : <dynamic>[result]);
+      if (rows.isEmpty) throw StateError('User not found');
+      return Map<String, dynamic>.from(rows.first as Map);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+    }
+    final row = await client.from('profiles')
+      .select('id, username, display_name, preferred_locale, avatar_url')
+      .eq('username', normalized).maybeSingle();
+    if (row == null) throw StateError('User not found');
+    return row;
+  }
+
+  Future<Map<String, dynamic>> createDirectConversation(String otherUserId) async {
+    final result = await client.rpc('create_direct_conversation',
+      params: {'other_user_id': otherUserId});
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> listConversations() async {
+    final userId = currentUserId;
+    if (userId == null) throw StateError('Authentication required');
+    final rows = await client.from('conversations')
+      .select('id, kind, user_low, user_high, created_at, updated_at')
+      .or('user_low.eq.$userId,user_high.eq.$userId')
+      .order('updated_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Stream<List<Map<String, dynamic>>> watchMessages(String conversationId) {
+    return client.from('messages').stream(primaryKey: ['id'])
+      .eq('conversation_id', conversationId).order('created_at')
+      .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<void> sendEncryptedEnvelope({
+    required String conversationId,
+    required String clientMessageId,
+    required String protocolVersion,
+    required String envelopeBase64,
+  }) async {
+    final userId = currentUserId;
+    if (userId == null) throw StateError('Authentication required');
+    if (protocolVersion.isEmpty || protocolVersion.length > 32) {
+      throw ArgumentError.value(protocolVersion, 'protocolVersion');
+    }
+    final decoded = base64Decode(envelopeBase64);
+    if (decoded.isEmpty || decoded.length > 64 * 1024) {
+      throw ArgumentError('Encrypted envelope must be between 1 byte and 64 KiB');
+    }
+    await client.from('messages').insert({
+      'conversation_id': conversationId,
+      'sender_id': userId,
+      'client_message_id': clientMessageId,
+      'protocol_version': protocolVersion,
+      'envelope_base64': envelopeBase64,
+    });
+  }
+
+  Future<void> blockUser(String userId) async {
+    final currentId = currentUserId;
+    if (currentId == null) throw StateError('Authentication required');
+    await client.from('user_blocks').upsert({
+      'blocker_id': currentId, 'blocked_id': userId,
+    }, ignoreDuplicates: true);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    final currentId = currentUserId;
+    if (currentId == null) throw StateError('Authentication required');
+    await client.from('user_blocks').delete()
+      .eq('blocker_id', currentId).eq('blocked_id', userId);
+  }
+}
+).hasMatch(username)) {
+        throw StateError('invalid_firebase_uid_for_username');
+      }
       await client.from('profiles').insert({
         'id': user.uid,
-        'username': 'u${user.uid}',
+        'username': username,
         'display_name': cleanName,
         'preferred_locale': 'ar',
       });
     } else {
-      await client.from('profiles').update({'display_name': cleanName})
+      await client.from('profiles')
+          .update({'display_name': cleanName})
           .eq('id', user.uid);
     }
-    _verificationId = null;
-    return response;
   }
 
   Future<void> signOut() => auth.signOut();
