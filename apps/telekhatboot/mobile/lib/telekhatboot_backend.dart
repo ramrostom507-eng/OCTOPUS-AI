@@ -1,11 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Firebase verifies phone ownership; Supabase uses the Firebase ID token
-/// to authorize database, Storage and Realtime requests.
+/// Supabase Auth owns phone/password credentials and the persistent session.
+/// SMS ownership verification is intentionally a future opt-in phase.
 class TelekhatbootBackendConfig {
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
@@ -22,13 +19,7 @@ class TelekhatbootBackendConfig {
 
   static Future<bool> initialize() async {
     if (!isConfigured) return false;
-    await Firebase.initializeApp();
-    await Supabase.initialize(
-      url: supabaseUrl,
-      publishableKey: publishableKey,
-      accessToken: () async =>
-          await firebase_auth.FirebaseAuth.instance.currentUser?.getIdToken(),
-    );
+    await Supabase.initialize(url: supabaseUrl, publishableKey: publishableKey);
     return true;
   }
 }
@@ -65,130 +56,106 @@ String joinCountryAndNational(String countryCode, String number) {
 }
 
 enum AuthErrorKind {
-  invalidName, invalidPhone, smsNotConfigured, smsSendFailed,
-  rateLimited, badCode, network, unknown,
+  invalidName, invalidPhone, weakPassword, accountExists,
+  invalidCredentials, phoneConfirmationRequired, rateLimited, network, unknown,
 }
 
 AuthErrorKind classifyAuthError(Object error) {
   final raw = error.toString().toLowerCase();
   bool has(List<String> keys) => keys.any(raw.contains);
   if (has(['invalid_display_name'])) return AuthErrorKind.invalidName;
+  if (has(['invalid-phone-number', 'invalid_phone', 'use international format'])) {
+    return AuthErrorKind.invalidPhone;
+  }
+  if (has(['weak_password', 'password should be at least', 'password is too short'])) {
+    return AuthErrorKind.weakPassword;
+  }
+  if (has(['user_already_exists', 'phone number already registered', 'already registered', 'already been registered'])) {
+    return AuthErrorKind.accountExists;
+  }
+  if (has(['invalid_credentials', 'invalid login credentials'])) {
+    return AuthErrorKind.invalidCredentials;
+  }
+  if (has(['phone_confirmation_required'])) return AuthErrorKind.phoneConfirmationRequired;
   if (has(['socketexception', 'failed host lookup', 'clientexception',
     'timeoutexception', 'handshakeexception', 'network-request-failed'])) {
     return AuthErrorKind.network;
   }
-  if (has(['operation-not-allowed', 'phone_number_not_enabled',
-    'phone_provider_disabled', 'unsupported phone provider'])) {
-    return AuthErrorKind.smsNotConfigured;
-  }
-  if (has(['invalid-phone-number', 'invalid_phone', 'use international format'])) {
-    return AuthErrorKind.invalidPhone;
-  }
-  if (has(['too-many-requests', 'quota-exceeded', 'rate limit',
-    'over_sms_send_rate_limit', 'sms_send_rate_limit'])) {
+  if (has(['too-many-requests', 'over_request_rate_limit', 'rate limit'])) {
     return AuthErrorKind.rateLimited;
-  }
-  if (has(['invalid-verification-code', 'session-expired', 'code-expired',
-    'token has expired', 'token is invalid'])) {
-    return AuthErrorKind.badCode;
-  }
-  if (has(['captcha-check-failed', 'app-not-authorized', 'internal-error',
-    'sms_send_failed', 'error sending confirmation otp'])) {
-    return AuthErrorKind.smsSendFailed;
   }
   return AuthErrorKind.unknown;
 }
 
 class TelekhatbootBackend {
-  TelekhatbootBackend(this.client, {firebase_auth.FirebaseAuth? auth})
-      : auth = auth ?? firebase_auth.FirebaseAuth.instance;
+  TelekhatbootBackend(this.client);
 
   final SupabaseClient client;
-  final firebase_auth.FirebaseAuth auth;
-  String? _verificationId;
+  User? get currentUser => client.auth.currentUser;
+  String? get currentUserId => client.auth.currentUser?.id;
+  Stream<AuthState> get authChanges => client.auth.onAuthStateChange;
 
-  firebase_auth.User? get currentUser => auth.currentUser;
-  String? get currentUserId => auth.currentUser?.uid;
-  Stream<firebase_auth.User?> get authChanges => auth.authStateChanges();
-
-  String _normalizePhone(String value) => normalizeInternationalPhone(value);
-
-  Future<void> sendPhoneOtp(String phone) async {
-    final completer = Completer<void>();
-    await auth.verifyPhoneNumber(
-      phoneNumber: _normalizePhone(phone),
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (credential) async {
-        try {
-          await auth.signInWithCredential(credential);
-          if (!completer.isCompleted) completer.complete();
-        } catch (error, stack) {
-          if (!completer.isCompleted) completer.completeError(error, stack);
-        }
-      },
-      verificationFailed: (error) {
-        if (!completer.isCompleted) completer.completeError(error);
-      },
-      codeSent: (verificationId, resendToken) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
-      },
-    );
-    await completer.future;
-  }
-
-  Future<firebase_auth.UserCredential> verifyPhoneOtp({
+  Future<void> signUpWithPhonePassword({
     required String phone,
-    required String token,
+    required String password,
     required String displayName,
   }) async {
-    _normalizePhone(phone);
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(token.trim())) {
-      throw ArgumentError.value(token, 'token', 'Enter the 6-digit SMS code');
-    }
-    final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
-      throw StateError('session-expired');
-    }
-    final credential = firebase_auth.PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: token.trim(),
-    );
-    final response = await auth.signInWithCredential(credential);
-    final user = response.user ?? auth.currentUser;
-    if (user == null) throw StateError('Firebase sign-in returned no user');
-
-    // Refresh the Firebase ID token before sending it to Supabase.
-    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
-    // restricts it to this Firebase project and this token's UID.
-    await user.getIdToken(true);
+    final normalizedPhone = normalizeInternationalPhone(phone);
     final cleanName = displayName.trim();
     if (cleanName.isEmpty || cleanName.length > 80) {
       throw StateError('invalid_display_name');
     }
-    await user.updateDisplayName(cleanName);
+    if (password.length < 8) throw StateError('weak_password');
+    final response = await client.auth.signUp(
+      phone: normalizedPhone,
+      password: password,
+      data: {'display_name': cleanName},
+    );
+    final user = response.user;
+    if (user == null || response.session == null) {
+      // No OTP is sent by this app in the current phase. Disable phone
+      // confirmation in Supabase Auth until the later SMS-OTP rollout.
+      throw StateError('phone_confirmation_required');
+    }
+    await _ensureProfile(user, cleanName);
+  }
+
+  Future<void> signInWithPhonePassword({
+    required String phone,
+    required String password,
+  }) async {
+    final normalizedPhone = normalizeInternationalPhone(phone);
+    if (password.isEmpty) throw StateError('invalid_credentials');
+    final response = await client.auth.signInWithPassword(
+      phone: normalizedPhone,
+      password: password,
+    );
+    final user = response.user ?? client.auth.currentUser;
+    if (user == null) throw StateError('invalid_credentials');
+    final metadataName = user.userMetadata?['display_name'] as String?;
+    await _ensureProfile(user, metadataName ?? user.phone ?? normalizedPhone);
+  }
+
+  Future<void> _ensureProfile(User user, String displayName) async {
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
     final existing = await client.from('profiles')
-        .select('id').eq('id', user.uid).maybeSingle();
+        .select('id').eq('id', user.id).maybeSingle();
     if (existing == null) {
+      final compactId = user.id.replaceAll('-', '');
+      final username = 'u${compactId.substring(0, 31)}';
       await client.from('profiles').insert({
-        'id': user.uid,
-        'username': 'u${user.uid}',
+        'id': user.id,
+        'username': username,
         'display_name': cleanName,
         'preferred_locale': 'ar',
       });
-    } else {
-      await client.from('profiles').update({'display_name': cleanName})
-          .eq('id', user.uid);
     }
-    _verificationId = null;
-    return response;
   }
 
-  Future<void> signOut() => auth.signOut();
+  Future<void> signOut() => client.auth.signOut();
 
   Future<Map<String, dynamic>> findUser(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');

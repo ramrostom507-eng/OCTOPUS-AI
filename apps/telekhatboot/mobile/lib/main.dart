@@ -3,19 +3,21 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'telekhatboot_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final backendReady = await TelekhatbootBackendConfig.initialize();
-  runApp(TelekhatbootApp(
-    backend: backendReady
-        ? TelekhatbootBackend(Supabase.instance.client)
-        : null,
-  ));
+  TelekhatbootBackend? backend;
+  try {
+    final backendReady = await TelekhatbootBackendConfig.initialize();
+    if (backendReady) backend = TelekhatbootBackend(Supabase.instance.client);
+  } catch (error, stackTrace) {
+    debugPrint('WATEELGRAM backend initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  runApp(TelekhatbootApp(backend: backend));
 }
 
 class TelekhatbootApp extends StatefulWidget {
@@ -71,9 +73,38 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
       home: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: widget.backend == null
-            ? InboxScreen(locale: _locale, onLocaleChanged: _setLocale)
+            ? BackendUnavailableScreen(locale: _locale, onLocaleChanged: _setLocale)
             : AuthGate(backend: widget.backend!, locale: _locale, onLocaleChanged: _setLocale),
       ),
+    );
+  }
+}
+
+class BackendUnavailableScreen extends StatelessWidget {
+  const BackendUnavailableScreen({super.key, required this.locale, required this.onLocaleChanged});
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isArabic = locale.languageCode == 'ar';
+    final isFrench = locale.languageCode == 'fr';
+    final message = isArabic
+        ? 'تعذر الاتصال بالخادم. تحقق من إعدادات Supabase والإنترنت ثم أعد المحاولة.'
+        : isFrench
+            ? 'Connexion au serveur impossible. Vérifiez Supabase et Internet, puis réessayez.'
+            : 'Could not connect to the server. Check Supabase and your internet connection, then retry.';
+    return Scaffold(
+      appBar: AppBar(title: const Text('WATEELGRAM'),
+        actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
+      body: Center(child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.cloud_off_outlined, size: 60, color: Color(0xFF2457D6)),
+          const SizedBox(height: 18),
+          Text(message, textAlign: TextAlign.center),
+        ]),
+      )),
     );
   }
 }
@@ -86,7 +117,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<firebase_auth.User?>(
+    return StreamBuilder<AuthState>(
       stream: backend.authChanges,
       builder: (context, snapshot) {
         if (backend.currentUser != null) {
@@ -111,9 +142,10 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _code = TextEditingController();
-  bool _codeSent = false;
+  final _password = TextEditingController();
+  bool _isRegistering = true;
   bool _busy = false;
+  bool _obscurePassword = true;
   String? _error;
   String? _normalizedPhone;
 
@@ -125,34 +157,22 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _sendCode() async {
+  Future<void> _submit() async {
     setState(() { _busy = true; _error = null; });
     try {
-      final displayName = _name.text.trim();
-      if (displayName.isEmpty || displayName.length > 80) {
-        throw StateError('invalid_display_name');
-      }
-      // Use the canonical value emitted by IntlPhoneField; retain the
-      // controller fallback so the button never depends on a nullable callback.
       final phone = _normalizedPhone ?? _phone.text;
-      if (phone.trim().isEmpty) throw StateError('invalid_phone');
-      await widget.backend.sendPhoneOtp(phone);
-      if (mounted) setState(() => _codeSent = true);
-    } catch (e) {
-      if (mounted) setState(() => _error = _friendlyError(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _verifyCode() async {
-    setState(() { _busy = true; _error = null; });
-    try {
-      await widget.backend.verifyPhoneOtp(
-        phone: _normalizedPhone ?? _phone.text,
-        token: _code.text,
-        displayName: _name.text,
-      );
+      if (_isRegistering) {
+        await widget.backend.signUpWithPhonePassword(
+          phone: phone,
+          password: _password.text,
+          displayName: _name.text,
+        );
+      } else {
+        await widget.backend.signInWithPhonePassword(
+          phone: phone,
+          password: _password.text,
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
@@ -166,31 +186,25 @@ class _AuthScreenState extends State<AuthScreen> {
         return t('أدخل اسماً من حرف واحد إلى 80 حرفاً.', 'Enter a name between 1 and 80 characters.', 'Saisissez un nom de 1 à 80 caractères.');
       case AuthErrorKind.invalidPhone:
         return t('تحقق من رقم الهاتف ورمز الدولة.', 'Check the phone number and country code.', 'Vérifiez le numéro et l’indicatif du pays.');
-      case AuthErrorKind.smsNotConfigured:
-        return t(
-          'خدمة التحقق عبر الهاتف غير مفعّلة في مشروع Firebase.',
-          'Phone verification is not enabled in the Firebase project.',
-          'La vérification par téléphone n’est pas activée dans le projet Firebase.',
-        );
-      case AuthErrorKind.smsSendFailed:
-        return t(
-          'تعذر على Firebase إرسال رمز التحقق. تحقق من إعدادات الهاتف والرقم.',
-          'Firebase could not send the verification code. Check phone settings and the number.',
-          'Firebase n’a pas pu envoyer le code. Vérifiez les paramètres et le numéro.',
-        );
+      case AuthErrorKind.weakPassword:
+        return t('كلمة المرور يجب ألا تقل عن 8 أحرف.', 'Password must be at least 8 characters.', 'Le mot de passe doit contenir au moins 8 caractères.');
+      case AuthErrorKind.accountExists:
+        return t('هذا الرقم مسجل بالفعل. اختر تسجيل الدخول.', 'This phone number is already registered. Choose sign in.', 'Ce numéro est déjà inscrit. Connectez-vous.');
+      case AuthErrorKind.invalidCredentials:
+        return t('رقم الهاتف أو كلمة المرور غير صحيحة.', 'Phone number or password is incorrect.', 'Numéro ou mot de passe incorrect.');
+      case AuthErrorKind.phoneConfirmationRequired:
+        return t('أوقف تأكيد الهاتف عبر SMS مؤقتاً في إعدادات Supabase Auth؛ سنضيف التحقق لاحقاً.', 'Temporarily disable phone confirmation in Supabase Auth. SMS verification will be added later.', 'Désactivez temporairement la confirmation du téléphone dans Supabase Auth. La vérification SMS sera ajoutée plus tard.');
       case AuthErrorKind.rateLimited:
-        return t('تعذر إرسال رمز التحقق الآن. حاول مجدداً بعد قليل.', 'Could not send the code now. Please try again shortly.', 'Impossible d’envoyer le code. Réessayez dans un instant.');
-      case AuthErrorKind.badCode:
-        return t('رمز التحقق غير صحيح أو انتهت صلاحيته.', 'The verification code is incorrect or expired.', 'Le code est incorrect ou expiré.');
+        return t('محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.', 'Too many attempts. Wait a moment and try again.', 'Trop de tentatives. Attendez puis réessayez.');
       case AuthErrorKind.network:
         return t('لا يوجد اتصال بالخادم. تحقق من الإنترنت وحاول مجدداً.', 'Cannot reach the server. Check your internet connection and try again.', 'Serveur injoignable. Vérifiez votre connexion Internet et réessayez.');
       case AuthErrorKind.unknown:
-        return t('تعذر إكمال الدخول. حاول مجدداً.', 'Could not complete sign-in. Please try again.', 'Connexion impossible. Veuillez réessayer.');
+        return t('تعذر إكمال العملية. تحقق من إعدادات الحساب وحاول مجدداً.', 'Could not complete the request. Check account settings and try again.', 'Impossible de terminer. Vérifiez les paramètres et réessayez.');
     }
   }
 
   @override
-  void dispose() { _name.dispose(); _phone.dispose(); _code.dispose(); super.dispose(); }
+  void dispose() { _name.dispose(); _phone.dispose(); _password.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -212,54 +226,61 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 28),
-                if (!_codeSent) ...[
+                if (_isRegistering) ...[
                   TextField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(labelText: t('الاسم', 'Your name', 'Votre nom'), prefixIcon: const Icon(Icons.person_outline)),
                   ),
                   const SizedBox(height: 14),
-                  IntlPhoneField(
-                    // WATEELGRAM's first-use default is Syria; users can still choose any country.
-                    // A UK device locale must not silently turn a Syrian number into a +44 number.
-                    initialCountryCode: 'SY',
-                    disableLengthCheck: true,
-                    invalidNumberMessage: t('رقم الهاتف غير صحيح', 'Invalid phone number', 'Numéro de téléphone invalide'),
-                    decoration: InputDecoration(
-                      labelText: t('رقم الهاتف', 'Phone number', 'Numéro de téléphone'),
-                      prefixIcon: const Icon(Icons.phone_outlined),
-                    ),
-                    onChanged: (phone) {
-                      final full = joinCountryAndNational(phone.countryCode, phone.number);
-                      _normalizedPhone = full;
-                      _phone.text = full;
-                    },
-                  ),
-                ] else ...[
-                  Text(t('أدخل رمز التحقق الذي وصلك برسالة SMS', 'Enter the SMS verification code', 'Saisissez le code reçu par SMS'), textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _code,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    textAlign: TextAlign.center,
-                    decoration: InputDecoration(labelText: t('رمز التحقق', 'Verification code', 'Code de vérification')),
-                  ),
-                  TextButton(
-                    onPressed: _busy ? null : () => setState(() { _codeSent = false; _error = null; }),
-                    child: Text(t('تغيير رقم الهاتف', 'Change phone number', 'Modifier le numéro')),
-                  ),
                 ],
+                IntlPhoneField(
+                  initialCountryCode: 'SY',
+                  disableLengthCheck: true,
+                  invalidNumberMessage: t('رقم الهاتف غير صحيح', 'Invalid phone number', 'Numéro de téléphone invalide'),
+                  decoration: InputDecoration(
+                    labelText: t('رقم الهاتف', 'Phone number', 'Numéro de téléphone'),
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                  ),
+                  onChanged: (phone) {
+                    _normalizedPhone = joinCountryAndNational(phone.countryCode, phone.number);
+                    _phone.text = _normalizedPhone!;
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _password,
+                  obscureText: _obscurePassword,
+                  autofillHints: [_isRegistering ? AutofillHints.newPassword : AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: t('كلمة المرور', 'Password', 'Mot de passe'),
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+                    ),
+                  ),
+                  onSubmitted: (_) { if (!_busy) _submit(); },
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
                 const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
+                  onPressed: _busy ? null : _submit,
                   child: Text(_busy ? t('يرجى الانتظار…', 'Please wait…', 'Veuillez patienter…') :
-                    (_codeSent ? t('تأكيد الرمز والدخول', 'Verify and continue', 'Vérifier et continuer') :
-                      t('متابعة', 'Continue', 'Continuer'))),
+                    (_isRegistering ? t('إنشاء حساب', 'Create account', 'Créer un compte') :
+                      t('تسجيل الدخول', 'Sign in', 'Se connecter'))),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : () => setState(() {
+                    _isRegistering = !_isRegistering;
+                    _error = null;
+                  }),
+                  child: Text(_isRegistering
+                    ? t('لديك حساب؟ تسجيل الدخول', 'Already have an account? Sign in', 'Déjà inscrit ? Se connecter')
+                    : t('ليس لديك حساب؟ إنشاء حساب', 'No account yet? Create one', 'Pas encore de compte ? Créer un compte')),
                 ),
               ],
             ),
@@ -366,7 +387,7 @@ class _LiveInboxState extends State<LiveInbox> {
               Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'),
                 style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
-              Text(user?.phoneNumber ?? '', style: const TextStyle(color: Colors.white70)),
+              Text(user?.phone ?? '', style: const TextStyle(color: Colors.white70)),
             ]),
           ),
           Padding(
@@ -389,7 +410,7 @@ class _LiveInboxState extends State<LiveInbox> {
                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                   itemBuilder: (context, index) {
                     final row = rows[index];
-                    final me = user!.uid;
+                    final me = user!.id;
                     final peerId = row['user_low'] == me ? row['user_high'] : row['user_low'];
                     return FutureBuilder<Map<String, dynamic>>(
                       future: _profileFor(peerId),
