@@ -13,6 +13,8 @@ interface D1Database { prepare(query: string): D1Statement; batch(statements: D1
 interface Env {
   DB: D1Database;
   OCTOPUS_API_TOKEN: string;
+  WATEELGRAM_SUPABASE_URL?: string;
+  WATEELGRAM_SUPABASE_PUBLISHABLE_KEY?: string;
 }
 
 type Arm = {
@@ -67,6 +69,24 @@ const SYRIA_REAL_ESTATE_ALLOWED_ORIGINS = new Set([
   "http://localhost",
 ]);
 const SYRIA_REAL_ESTATE_LISTINGS_PATH = "/v1/integrations/syria-real-estate/listings";
+const WATEELGRAM_SESSION_PATH = "/v1/integrations/wateelgram/session";
+const WATEELGRAM_ALLOWED_ORIGINS = new Set([
+  "https://ramrostom507-eng.github.io",
+  "capacitor://localhost",
+  "http://localhost",
+]);
+
+function wateelgramCors(origin: string | null): Record<string, string> {
+  if (!origin) return { vary: "Origin" };
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
 
 function syriaRealEstateCors(origin: string | null): Record<string, string> {
   if (!origin) return { vary: "Origin" };
@@ -562,6 +582,68 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
   }
 
+
+  // Wateelgram session bridge: validates the Firebase ID token through the app's
+  // Supabase Third-Party Auth configuration. No message content is requested or returned.
+  if (url.pathname === WATEELGRAM_SESSION_PATH) {
+    const origin = request.headers.get("origin");
+    if (origin && !WATEELGRAM_ALLOWED_ORIGINS.has(origin)) {
+      return json({ error: "Origin not allowed" }, 403);
+    }
+    const cors = wateelgramCors(origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+    const baseUrl = env.WATEELGRAM_SUPABASE_URL;
+    const publishableKey = env.WATEELGRAM_SUPABASE_PUBLISHABLE_KEY;
+    if (!baseUrl || !publishableKey) {
+      return json({ ok: false, connected: false, stage: "configuration", error: "Wateelgram Supabase gateway configuration is missing" }, 503, cors);
+    }
+    let upstreamUrl: URL;
+    try {
+      upstreamUrl = new URL(baseUrl);
+      if (upstreamUrl.protocol !== "https:" || upstreamUrl.username || upstreamUrl.password || upstreamUrl.search || upstreamUrl.hash) {
+        throw new Error("Invalid Supabase URL");
+      }
+      upstreamUrl.pathname = upstreamUrl.pathname.replace(/\\/$/, "") + "/auth/v1/user";
+    } catch {
+      return json({ ok: false, connected: false, stage: "configuration", error: "Wateelgram Supabase URL must be a valid HTTPS URL" }, 503, cors);
+    }
+    const delegatedAuthorization = request.headers.get("authorization") ?? "";
+    const token = delegatedAuthorization.startsWith("Bearer ") ? delegatedAuthorization.slice(7) : "";
+    if (token.length < 100 || token.length > 8192 || /\\s/.test(token)) {
+      return json({ ok: false, connected: false, stage: "session", error: "A valid Firebase ID token is required" }, 401, cors);
+    }
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        method: "GET",
+        headers: {
+          authorization: "Bearer " + token,
+          apikey: publishableKey,
+          accept: "application/json",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!upstream.ok) {
+        return json({ ok: false, connected: false, stage: "session_validation", upstreamStatus: upstream.status,
+          error: upstream.status === 401 || upstream.status === 403 ? "Firebase ID token was rejected by Wateelgram Supabase" : "Wateelgram Supabase session validation failed" },
+          upstream.status === 401 || upstream.status === 403 ? 401 : 502, cors);
+      }
+      const user = await upstream.json() as { id?: unknown };
+      if (typeof user?.id !== "string" || !user.id) {
+        return json({ ok: false, connected: false, stage: "upstream_response", error: "Supabase returned no authenticated user ID" }, 502, cors);
+      }
+      return json({ ok: true, connected: true, service: "Wateelgram", gateway: "OCTOPUS",
+        stage: "session_validated", user: { id: user.id },
+        note: "Identity validation only; no conversations, messages, or encrypted payloads are accessed." }, 200, {
+        ...cors, "cache-control": "no-store", "x-octopus-arm": "wateelgram",
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("Wateelgram session validation failed", { stage: "upstream_fetch", error: detail });
+      return json({ ok: false, connected: false, stage: "upstream_fetch", error: "Wateelgram Supabase is unavailable through OCTOPUS" }, 502, cors);
+    }
+  }
 
   if (url.pathname === SYRIA_REAL_ESTATE_LISTINGS_PATH) {
     const origin = request.headers.get("origin");
