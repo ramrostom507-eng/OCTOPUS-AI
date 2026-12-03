@@ -1,4 +1,4 @@
-name: Deploy WATEEL Translate to Cloudflare Pages
+name: Deploy WATEEL Translate Web to Cloudflare Workers
 
 on:
   push:
@@ -6,13 +6,14 @@ on:
       - feat/wateel-translate-foundation
     paths:
       - "projects/wateel-translate/service/public/**"
+      - "wrangler.wateel-translate.jsonc"
       - ".github/workflows/deploy-wateel-pages.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: wateel-translate-cloudflare-pages
+  group: wateel-translate-web
   cancel-in-progress: false
 
 jobs:
@@ -21,16 +22,9 @@ jobs:
     steps:
       - name: Checkout WATEEL Translate
         uses: actions/checkout@v4
-      - name: Create Pages project if needed
-        uses: cloudflare/wrangler-action@v3
-        continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages project create wateel-translate --production-branch main
-      - name: Deploy WATEEL website
+      - name: Deploy standalone WATEEL website
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy projects/wateel-translate/service/public --project-name=wateel-translate --branch=main
+          command: deploy --config wrangler.wateel-translate.jsonc
