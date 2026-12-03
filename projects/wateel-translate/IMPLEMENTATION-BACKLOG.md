@@ -8,31 +8,30 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Define technical architecture.
 - [x] Define OCTOPUS control-plane contract.
 - [x] Define privacy/security baseline.
-- [x] Decide to keep source in a dedicated monorepo folder for now, with an extraction path to a separate repository.
+- [x] Keep source in a dedicated monorepo folder with an extraction path to a separate repository.
 - [ ] Confirm product name, domain, and trademark availability.
 - [ ] Select hosting region and approve budget.
 
 ## Phase 1 — API and identity
 - [x] Create isolated Fastify API package and service entrypoint.
-- [ ] Publish versioned OpenAPI specification.
+- [x] Publish initial versioned OpenAPI specification.
 - [ ] Implement authentication, user sessions, and client credentials.
 - [ ] Implement scopes, quotas, idempotency, and request IDs.
 - [ ] Implement independent Supabase/PostgreSQL schema and migrations.
-- [x] Implement basic health endpoint.
-- [x] Add initial language registry endpoint.
-- [x] Add validated text-translation API contract.
+- [x] Implement health and language registry endpoints.
+- [x] Implement validated text-translation API contract.
 - [x] Add provider adapter interface and safe unconfigured-provider behavior.
-- [x] Add automated API tests for health, language registry, validation, and provider guard.
-- [ ] Configure CI and verify the service build in GitHub Actions.
+- [x] Add configurable LibreTranslate-compatible provider adapter (not yet configured).
+- [x] Add automated API tests for web client, health, language registry, validation, and provider routing.
+- [x] Add GitHub Actions test/build workflow.
 
 ## Phase 2 — Text and image MVP
-- [ ] Approve a translation provider, data-processing terms, and spend limits.
-- [ ] Integrate first real text provider behind the adapter.
-- [ ] Implement language detection and text translation.
+- [x] Add Arabic-first web client for text translation.
+- [ ] Approve and configure a real translation provider, data-processing terms, and spend limits.
+- [ ] Verify real language detection and text translation against the configured provider.
 - [ ] Implement OCR/image upload pipeline.
 - [ ] Implement content retention and deletion jobs.
 - [ ] Add usage metering and cost tracking.
-- [ ] Add web client.
 
 ## Phase 3 — Documents and speech
 - [ ] Add document parsing, translation, and export.
@@ -57,4 +56,4 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 
 ## Current verified state
 
-The API scaffold and tests are committed. Translation itself is not active: no real provider or provider credentials are configured, and the text endpoint returns HTTP 503 until that is done. No Supabase connection, customer identity system, production deployment, payment flow, or live OCTOPUS arm connection has been implemented or verified.
+Source now contains an Arabic-first web client, Fastify API, versioned OpenAPI contract, and a configurable LibreTranslate-compatible adapter. The provider is not configured, so actual translation is not yet available. CI has been added; its first run is pending/in progress. No Supabase connection, customer identity system, production deployment, payment flow, or live OCTOPUS arm connection has been implemented or verified.
