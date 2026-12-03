@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { IdempotencyKeyConflictError } from "./idempotency.js";
 import { Buffer } from "node:buffer";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -11,10 +12,6 @@ export interface ValidatedApiKey {
   apiKeyId: string; userId: string; tenantId: string; clientAppId: string;
   quotaAccountId: string; scopes: string[];
 }
-export class IdempotencyKeyConflictError extends Error {
-  constructor() { super("IDEMPOTENCY_KEY_REPLAYED"); this.name = "IdempotencyKeyConflictError"; }
-}
-
 export interface TranslationJob {
   id: string; userId: string; tenantId: string; clientAppId: string;
   quotaAccountId: string; units: number; idempotencyKey: string;
