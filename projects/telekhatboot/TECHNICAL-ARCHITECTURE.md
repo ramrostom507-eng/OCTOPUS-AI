@@ -1,4 +1,4 @@
-# TELEKHATBOOT Technical Architecture — proposal
+# WAYTELGRM Technical Architecture — proposal
 
 **Status:** proposed architecture; not deployed or validated.
 
