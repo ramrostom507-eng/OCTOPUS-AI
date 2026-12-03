@@ -63,7 +63,9 @@ paths:
         "404": { description: Key not found }
   /v1/translations/text:
     post:
-      summary: Translate text
+      summary: Translate text using an active API key and quota
+      security:
+        - apiKeyBearer: []
       requestBody:
         required: true
         content:
@@ -79,10 +81,18 @@ paths:
       responses:
         "200": { description: Translation completed }
         "400": { description: Invalid request }
-        "502": { description: Provider failure }
-        "503": { description: Provider not configured }
+        "401": { description: Missing or invalid API key }
+        "403": { description: API key lacks translations:write scope }
+        "429": { description: No active quota or quota exhausted }
+        "502": { description: Provider or usage-metering failure }
+        "503": { description: Identity or provider not configured }
 components:
   securitySchemes:
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Wateel API key
+      description: Server-issued Wateel API key; never use a Supabase service-role key here.
     supabaseBearer:
       type: http
       scheme: bearer
