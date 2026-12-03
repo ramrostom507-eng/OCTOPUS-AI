@@ -40,7 +40,7 @@ void main() {
     expect(find.text('WAYTELGRM'), findsOneWidget);
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     expect(find.text('ليلى'), findsNothing);
-    expect(find.text('المحادثات'), findsNothing);
+    expect(find.text('المحادثات التجريبية'), findsNothing);
   });
 
   testWidgets('opens the app preview without requiring phone or email registration', (tester) async {
@@ -56,11 +56,11 @@ void main() {
   testWidgets('can render the inbox preview RTL for visual tests', (tester) async {
     await tester.pumpWidget(previewApp());
 
-    expect(find.text('المحادثات'), findsOneWidget);
+    expect(find.text('المحادثات التجريبية'), findsOneWidget);
     expect(find.text('ليلى'), findsOneWidget);
     final appDirection = tester.widget<Directionality>(
       find.ancestor(
-        of: find.text('المحادثات'),
+        of: find.text('المحادثات التجريبية'),
         matching: find.byType(Directionality),
       ).first,
     );
@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Chats'), findsOneWidget);
+    expect(find.text('Demo chats'), findsOneWidget);
     expect(find.text('Layla'), findsOneWidget);
     expect(find.text('المحادثات'), findsNothing);
   });
@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.text('Français'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Exemples de conversations'), findsOneWidget);
     expect(find.text('Leïla'), findsOneWidget);
   });
 }
