@@ -2,16 +2,16 @@ openapi: 3.1.0
 info:
   title: Wateel Translate API
   version: 0.3.0
-  description: Independent multilingual translation API. Translation content is not logged by application code.
+  description: Independent multilingual translation API. Translation content is not logged or persisted by the application.
 servers:
   - url: https://YOUR-WATEEL-TRANSLATE-HOST
 paths:
   /health:
     get:
-      summary: Service health
+      summary: Service health and configuration state
       responses:
         "200":
-          description: Service health and configuration status
+          description: Service health without secrets
   /v1/languages:
     get:
       summary: Initial language registry
@@ -32,20 +32,30 @@ paths:
               additionalProperties: false
               required: [label]
               properties:
-                label: { type: string, minLength: 1, maxLength: 80 }
+                label:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
       responses:
-        "201": { description: New API key; secret is returned once only }
-        "400": { description: Invalid request }
-        "401": { description: Missing or invalid Supabase session }
-        "503": { description: Identity integration is not configured }
+        "201":
+          description: New API key; secret is returned once only
+        "400":
+          description: Invalid request
+        "401":
+          description: Missing or invalid Supabase session
+        "503":
+          description: Identity integration is not configured
     get:
-      summary: List API keys for the authenticated user (never returns secrets)
+      summary: List API keys for the authenticated user; secrets are never returned
       security:
         - supabaseBearer: []
       responses:
-        "200": { description: API key metadata }
-        "401": { description: Missing or invalid Supabase session }
-        "503": { description: Identity integration is not configured }
+        "200":
+          description: API key metadata
+        "401":
+          description: Missing or invalid Supabase session
+        "503":
+          description: Identity integration is not configured
   /v1/api-keys/{id}:
     delete:
       summary: Revoke an API key belonging to the authenticated user
@@ -55,12 +65,18 @@ paths:
         - in: path
           name: id
           required: true
-          schema: { type: string, format: uuid }
+          schema:
+            type: string
+            format: uuid
       responses:
-        "200": { description: Key revoked }
-        "400": { description: Invalid key ID }
-        "401": { description: Missing or invalid Supabase session }
-        "404": { description: Key not found }
+        "200":
+          description: Key revoked
+        "400":
+          description: Invalid key ID
+        "401":
+          description: Missing or invalid Supabase session
+        "404":
+          description: Key not found
   /v1/translations/text:
     post:
       summary: Translate text using an active API key and quota
@@ -70,34 +86,12 @@ paths:
         - in: header
           name: Idempotency-Key
           required: false
-          description: Optional client-generated key (1-255 visible ASCII characters). Its SHA-256 hash is stored with a unique per-user constraint. Reuse returns 409; translated text and prior response bodies are not retained.
-          schema: { type: string, minLength: 1, maxLength: 255, pattern: '^[!-~]+
-              properties:
-                text: { type: string, minLength: 1, maxLength: 10000 }
-                sourceLanguage: { type: string, minLength: 2, maxLength: 20, description: Omit for automatic detection }
-                targetLanguage: { type: string, minLength: 2, maxLength: 20 }
-      responses:
-        "200": { description: Translation completed }
-        "400": { description: Invalid request }
-        "401": { description: Missing or invalid API key }
-        "403": { description: API key lacks translations:write scope }
-        "409": { description: Idempotency key was already used; no duplicate quota reservation or provider call is made }
-        "429": { description: No active quota or quota exhausted }
-        "502": { description: Provider or usage-metering failure }
-        "503": { description: Identity or provider not configured }
-components:
-  securitySchemes:
-    apiKeyBearer:
-      type: http
-      scheme: bearer
-      bearerFormat: Wateel API key
-      description: Server-issued Wateel API key; never use a Supabase service-role key here.
-    supabaseBearer:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: Supabase Auth access token. Used only for API-key management routes.
- }
+          description: Optional client-generated key. Only its SHA-256 hash is stored. Reuse returns 409; the original translated response is not retained.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+            pattern: '^[!-~]+$'
       requestBody:
         required: true
         content:
@@ -107,17 +101,36 @@ components:
               additionalProperties: false
               required: [text, targetLanguage]
               properties:
-                text: { type: string, minLength: 1, maxLength: 10000 }
-                sourceLanguage: { type: string, minLength: 2, maxLength: 20, description: Omit for automatic detection }
-                targetLanguage: { type: string, minLength: 2, maxLength: 20 }
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 10000
+                sourceLanguage:
+                  type: string
+                  minLength: 2
+                  maxLength: 20
+                  description: Omit for automatic detection
+                targetLanguage:
+                  type: string
+                  minLength: 2
+                  maxLength: 20
       responses:
-        "200": { description: Translation completed }
-        "400": { description: Invalid request }
-        "401": { description: Missing or invalid API key }
-        "403": { description: API key lacks translations:write scope }
-        "429": { description: No active quota or quota exhausted }
-        "502": { description: Provider or usage-metering failure }
-        "503": { description: Identity or provider not configured }
+        "200":
+          description: Translation completed
+        "400":
+          description: Invalid request or idempotency key
+        "401":
+          description: Missing or invalid API key
+        "403":
+          description: API key lacks translations:write scope
+        "409":
+          description: Idempotency key was already used; no duplicate quota reservation or provider call is made
+        "429":
+          description: No active quota or quota exhausted
+        "502":
+          description: Provider, metering, or uncertain commit outcome
+        "503":
+          description: Identity or provider not configured
 components:
   securitySchemes:
     apiKeyBearer:
