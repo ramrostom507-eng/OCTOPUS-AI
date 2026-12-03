@@ -1,7 +1,8 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {buildApp} from "./app.js";
 import {UnconfiguredTranslationProvider,type TextTranslationProvider} from "./provider.js";
-import {IdempotencyKeyConflictError,type IdentityStore, type TranslationJob, type ValidatedApiKey} from "./identity.js";
+import {IdempotencyKeyConflictError} from "./idempotency.js";
+import type {IdentityStore,TranslationJob,ValidatedApiKey} from "./identity.js";
 
 const key:ValidatedApiKey={apiKeyId:"00000000-0000-4000-8000-000000000010",userId:"00000000-0000-4000-8000-000000000001",tenantId:"00000000-0000-4000-8000-000000000002",clientAppId:"00000000-0000-4000-8000-000000000003",quotaAccountId:"00000000-0000-4000-8000-000000000004",scopes:["translations:write"]};
 const job:TranslationJob={id:"00000000-0000-4000-8000-000000000005",userId:key.userId,tenantId:key.tenantId,clientAppId:key.clientAppId,quotaAccountId:key.quotaAccountId,units:5,idempotencyKey:"00000000-0000-4000-8000-000000000006"};
