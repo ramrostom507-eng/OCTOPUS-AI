@@ -6,6 +6,7 @@ on:
       - main
       - "project/telekhatboot-foundation"
       - "feature/wateelgram-rebuild"
+      - "feature/wateelgram-phone-only-device-auth"
     paths:
       - "apps/telekhatboot/mobile/**"
       - "projects/telekhatboot/firebase/**"
