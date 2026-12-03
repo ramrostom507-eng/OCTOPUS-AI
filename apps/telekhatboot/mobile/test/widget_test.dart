@@ -21,7 +21,7 @@ void main() {
   testWidgets('can select Arabic and render the inbox RTL', (tester) async {
     await tester.pumpWidget(const TelekhatbootApp());
 
-    expect(find.text('TELEKHATBOOT'), findsOneWidget);
+    expect(find.text('WATEELGRAM'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.language));
     await tester.pumpAndSettle();
     await tester.tap(find.text('العربية'));
