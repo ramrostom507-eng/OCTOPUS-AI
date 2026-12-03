@@ -10,12 +10,17 @@ import 'telekhatboot_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final backendReady = await TelekhatbootBackendConfig.initialize();
-  runApp(TelekhatbootApp(
-    backend: backendReady
-        ? TelekhatbootBackend(Supabase.instance.client)
-        : null,
-  ));
+  TelekhatbootBackend? backend;
+  try {
+    final backendReady = await TelekhatbootBackendConfig.initialize();
+    if (backendReady) {
+      backend = TelekhatbootBackend(Supabase.instance.client);
+    }
+  } catch (error, stackTrace) {
+    debugPrint('TELEKHATBOOT backend initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  runApp(TelekhatbootApp(backend: backend));
 }
 
 class TelekhatbootApp extends StatefulWidget {
@@ -71,8 +76,67 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
       home: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: widget.backend == null
-            ? InboxScreen(locale: _locale, onLocaleChanged: _setLocale)
+            ? BackendUnavailableScreen(locale: _locale, onLocaleChanged: _setLocale)
             : AuthGate(backend: widget.backend!, locale: _locale, onLocaleChanged: _setLocale),
+      ),
+    );
+  }
+}
+
+class BackendUnavailableScreen extends StatelessWidget {
+  const BackendUnavailableScreen({
+    super.key,
+    required this.locale,
+    required this.onLocaleChanged,
+  });
+
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String ar, String en, String fr) {
+      switch (locale.languageCode) {
+        case 'en': return en;
+        case 'fr': return fr;
+        default: return ar;
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('TELEKHATBOOT'),
+        actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_outlined, size: 60, color: Color(0xFF2457D6)),
+              const SizedBox(height: 18),
+              Text(
+                t(
+                  'تعذر تهيئة الاتصال بالخادم.',
+                  'The server connection could not be initialized.',
+                  'La connexion au serveur n’a pas pu être initialisée.',
+                ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                t(
+                  'تحقق من إعدادات Firebase وSupabase واتصال الإنترنت، ثم أعد تشغيل التطبيق. لم نعرض محادثات تجريبية حتى لا تختلط عليك بالحقيقية.',
+                  'Check Firebase and Supabase configuration and your internet connection, then restart the app. Demo chats are hidden so they cannot be mistaken for real conversations.',
+                  'Vérifiez la configuration Firebase et Supabase ainsi que votre connexion, puis redémarrez l’application. Les conversations de démonstration sont masquées.',
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -136,8 +200,11 @@ class _AuthScreenState extends State<AuthScreen> {
       // controller fallback so the button never depends on a nullable callback.
       final phone = _normalizedPhone ?? _phone.text;
       if (phone.trim().isEmpty) throw StateError('invalid_phone');
-      await widget.backend.sendPhoneOtp(phone);
-      if (mounted) setState(() => _codeSent = true);
+      final autoVerified = await widget.backend.sendPhoneOtp(
+        phone,
+        displayName: displayName,
+      );
+      if (mounted && !autoVerified) setState(() => _codeSent = true);
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
