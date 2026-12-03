@@ -17,7 +17,7 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Publish initial versioned OpenAPI specification.
 - [x] Add server-side Supabase Auth session verification in the identity adapter (deployment secrets still required).
 - [x] Add authenticated API-key create/list/revoke endpoints using the live database RPCs; raw keys are returned once and only SHA-256 hashes are persisted.
-- [ ] Build the user sign-up/sign-in client experience and connect it to Supabase Auth.
+- [x] Build the Arabic sign-up/sign-in client experience and connect it to Supabase Auth; access tokens remain in page memory, not browser storage.
 - [x] Enforce `translations:write` API-key scope on text translation requests.
 - [x] Add server-side quota reservation, usage commit, and reservation release around translation provider calls.
 - [x] Add optional client-supplied idempotency keys, stored only as SHA-256 hashes with a unique per-user database index; duplicate requests return a safe 409 conflict before quota reservation/provider execution, without storing translated text or response bodies. Migration is branch-only and has not been applied to the live project.
@@ -85,3 +85,8 @@ The migration `202612030002_translation_job_idempotency.sql` is based on a read-
 ## Provider expansion — 2026-12-03
 
 Added a DeepL adapter alongside LibreTranslate. Provider selection is explicit through `WATEEL_TRANSLATION_PROVIDER=deepl`; the key is read only from `WATEEL_DEEPL_API_KEY`, and the Free/Pro endpoint is selected from the key suffix unless `WATEEL_DEEPL_API_URL` is explicitly supplied. No provider is selected or activated by default, and no credentials were added to the repository. Adapter tests cover response mapping, authorization header handling, Free endpoint selection, and missing-credential behavior.
+
+
+## Account onboarding — 2026-12-03
+
+Added Supabase Auth sign-up/sign-in endpoints and connected them to the Arabic web client. The client can create an account, sign in, create an API key, and submit translations with that key. The access token is kept in page memory only; users must sign in again after reload. The API key is shown once and can be pasted back into the password-style field on later visits. The gateway requires `SUPABASE_URL` and the public `SUPABASE_ANON_KEY`; the service-role key remains server-only for database operations. Auth provider errors are returned as generic messages rather than raw upstream payloads.
