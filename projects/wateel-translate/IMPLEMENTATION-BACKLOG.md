@@ -18,7 +18,9 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Add server-side Supabase Auth session verification in the identity adapter (deployment secrets still required).
 - [x] Add authenticated API-key create/list/revoke endpoints using the live database RPCs; raw keys are returned once and only SHA-256 hashes are persisted.
 - [ ] Build the user sign-up/sign-in client experience and connect it to Supabase Auth.
-- [ ] Enforce scopes, quotas, idempotency, and request IDs in the API.
+- [x] Enforce `translations:write` API-key scope on text translation requests.
+- [x] Add server-side quota reservation, usage commit, and reservation release around translation provider calls.
+- [ ] Add client-supplied idempotency keys and public request IDs.
 - [x] Establish a dedicated Supabase project; live project is active and healthy.
 - [x] Verify live database foundation: 11 migrations applied; profiles, metadata-only translation jobs, usage events, private API keys, tenant/client-app/quota tables, and billing ledgers exist with RLS enabled on application tables.
 - [ ] Reconcile the live 11-migration history into version-controlled source before future schema changes. The prototype migration in this branch is not the live schema and must not be pushed to the live project.
@@ -35,7 +37,7 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [ ] Verify real language detection and text translation against the configured provider.
 - [ ] Implement OCR/image upload pipeline.
 - [ ] Implement content retention and deletion jobs.
-- [ ] Connect live usage ledger and quota RPCs to translation requests.
+- [x] Wire translation jobs and quota reserve/commit/release RPCs into the API source (live activation awaits server secrets, an active quota plan, and provider credentials).
 
 ## Phase 3 — Documents and speech
 - [ ] Add document parsing, translation, and export.
@@ -60,8 +62,8 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 
 ## Current verified state
 
-The Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible adapter, and Supabase-backed API-key management routes are committed on `feat/wateel-translate-foundation`. Earlier API and OCTOPUS CI workflows passed on commit `96e2312`; the latest identity integration is undergoing a new test/build run.
+The Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible adapter, Supabase-backed API-key management, API-key scope enforcement, translation-job metadata writes, and quota/usage lifecycle integration are committed on `feat/wateel-translate-foundation`. The newest API test/build run is being checked after a quota-test correction.
 
 The dedicated Supabase project `WATEEL AI LABS` (`usfqobzmlsdoamjylbhe`, Frankfurt) is `ACTIVE_HEALTHY`. Its database already contains 11 applied migrations and a richer schema than the prototype SQL currently committed in this branch. The live schema includes Auth-linked profiles, metadata-only jobs, append-only usage events, hashed API-key storage, multi-tenant/client-app/quota foundations, and billing/payment ledgers. Application tables have RLS enabled. No schema migration was applied by this continuation.
 
-Important distinction: the Fastify source now contains Supabase Auth token verification and API-key create/list/revoke integration using the live RPC names. It is not active until `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set in the hosting secret manager. API-key validation and quota metering are implemented in source; plan provisioning, billing activation, and client idempotency are still pending. Provider credentials are not configured, so actual text translation is still inactive. OCR, document processing, speech, realtime calls, and production deployment are not implemented or verified. The older prototype migration in this branch is not a deployable representation of the current live database and must not be pushed to that project.
+Important distinction: the Fastify source now contains Supabase Auth token verification and API-key create/list/revoke integration using the live RPC names. It is not active until `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set in the hosting secret manager. API-key validation, scope checks, translation-job metadata writes, and quota reservation/commit/release are implemented in source. The live quota inspection shows all four monthly accounts are `not_configured` with zero quota, used, and reserved units. No quota plan was provisioned and no production translation was executed. Plan provisioning, billing activation, and client idempotency are still pending. Provider credentials are not configured, so actual text translation is still inactive. OCR, document processing, speech, realtime calls, and production deployment are not implemented or verified. The older prototype migration in this branch is not a deployable representation of the current live database and must not be pushed to that project.
