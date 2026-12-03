@@ -11,6 +11,10 @@ export interface ValidatedApiKey {
   apiKeyId: string; userId: string; tenantId: string; clientAppId: string;
   quotaAccountId: string; scopes: string[];
 }
+export class IdempotencyKeyConflictError extends Error {
+  constructor() { super("IDEMPOTENCY_KEY_REPLAYED"); this.name = "IdempotencyKeyConflictError"; }
+}
+
 export interface TranslationJob {
   id: string; userId: string; tenantId: string; clientAppId: string;
   quotaAccountId: string; units: number; idempotencyKey: string;
@@ -21,7 +25,7 @@ export interface IdentityStore {
   listApiKeys(userId: string): Promise<ApiKeySummary[]>;
   revokeApiKey(userId: string, keyId: string): Promise<boolean>;
   validateApiKey(secret: string): Promise<ValidatedApiKey | null>;
-  startTranslationJob(key: ValidatedApiKey, text: string, targetLanguage: string, sourceLanguage?: string): Promise<TranslationJob>;
+  startTranslationJob(key: ValidatedApiKey, text: string, targetLanguage: string, sourceLanguage?: string, idempotencyKeyHash?: string): Promise<TranslationJob>;
   reserveTranslationQuota(job: TranslationJob): Promise<boolean>;
   releaseTranslationQuota(job: TranslationJob): Promise<void>;
   completeTranslationJob(job: TranslationJob, providerCode: string, outputText: string): Promise<void>;
@@ -74,15 +78,17 @@ export class SupabaseIdentityStore implements IdentityStore {
       clientAppId: row.client_app_id, quotaAccountId: row.quota_account_id, scopes: row.scopes
     };
   }
-  async startTranslationJob(key: ValidatedApiKey, text: string, targetLanguage: string, sourceLanguage?: string): Promise<TranslationJob> {
+  async startTranslationJob(key: ValidatedApiKey, text: string, targetLanguage: string, sourceLanguage?: string, idempotencyKeyHash?: string): Promise<TranslationJob> {
     const idempotencyKey = randomUUID();
     const units = Array.from(text).length;
     const { data, error } = await this.client.from("translation_jobs").insert({
       user_id: key.userId, modality: "text", status: "processing",
       source_language: sourceLanguage ?? null, target_language: targetLanguage,
       input_bytes: Buffer.byteLength(text, "utf8"), input_units: units,
-      request_metadata: { api_key_id: key.apiKeyId, client_app_id: key.clientAppId }
+      request_metadata: { api_key_id: key.apiKeyId, client_app_id: key.clientAppId },
+      ...(idempotencyKeyHash ? { idempotency_key_hash: idempotencyKeyHash } : {})
     }).select("id").single();
+    if (error?.code === "23505" && idempotencyKeyHash) throw new IdempotencyKeyConflictError();
     if (error || !data || typeof data.id !== "string") throw new Error("TRANSLATION_JOB_CREATE_FAILED");
     return {
       id: data.id, userId: key.userId, tenantId: key.tenantId, clientAppId: key.clientAppId,
