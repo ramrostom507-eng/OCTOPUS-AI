@@ -260,7 +260,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
                     ),
                   ),
-                  onSubmitted: (_) => _busy ? null : _submit(),
+                  onSubmitted: (_) { if (!_busy) _submit(); },
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
