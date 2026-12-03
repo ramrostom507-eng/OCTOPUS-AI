@@ -1,4 +1,4 @@
-# TELEKHATBOOT | تليخطابوط
+# WAYTELGRM | تليخطابوط
 
 Global multilingual messaging and calling product in the OCTOPUS ecosystem.
 

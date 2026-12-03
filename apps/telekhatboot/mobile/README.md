@@ -1,4 +1,4 @@
-# TELEKHATBOOT mobile starter
+# WAYTELGRM mobile starter
 
 Flutter Android/iOS starter with Arabic RTL, English and French UI.
 
@@ -21,11 +21,11 @@ The conversation screen deliberately does not send messages yet. The database st
 
 ## Backend and database
 
-The app initializes Firebase and the dedicated TELEKHATBOOT Supabase project. Never place a Supabase secret/service-role key in the mobile app.
+The app initializes Firebase and the dedicated WAYTELGRM Supabase project. Never place a Supabase secret/service-role key in the mobile app.
 
 Supabase trusts Firebase Auth through the Third-Party Auth integration. Firebase custom claim \`role=authenticated\` is assigned by the Firebase callable function in \`projects/telekhatboot/firebase/functions\`. That function must be deployed before database operations can work.
 
-The initial UUID-based schema is preserved as the original migration. The follow-up migration \`202611300001_firebase_phone_identity.sql\` converts the empty tables to Firebase UID text identities and was applied to the live TELEKHATBOOT project on 2026-11-30. Keep RLS enabled.
+The initial UUID-based schema is preserved as the original migration. The follow-up migration \`202611300001_firebase_phone_identity.sql\` converts the empty tables to Firebase UID text identities and was applied to the live WAYTELGRM project on 2026-11-30. Keep RLS enabled.
 
 ## Checks and Android test build
 

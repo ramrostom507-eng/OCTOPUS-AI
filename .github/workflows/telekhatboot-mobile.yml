@@ -1,10 +1,11 @@
-name: TELEKHATBOOT mobile checks
+name: WAYTELGRM mobile checks
 
 on:
   push:
     branches:
       - main
       - "project/telekhatboot-foundation"
+      - "fix/telekhatboot-auth-bootstrap"
     paths:
       - "apps/telekhatboot/mobile/**"
       - "projects/telekhatboot/firebase/**"

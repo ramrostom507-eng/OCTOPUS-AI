@@ -1,4 +1,4 @@
-# TELEKHATBOOT Firebase Phone Auth + Supabase
+# WAYTELGRM Firebase Phone Auth + Supabase
 
 Firebase project: \`telekhatboot\`
 Android package: \`com.telekhatboot.mobile\`
@@ -17,13 +17,13 @@ No Firebase Cloud Functions or paid custom-claims service is required for this d
 ## One-time Firebase Console setup
 
 1. Open [Firebase Authentication providers](https://console.firebase.google.com/project/telekhatboot/authentication/providers) and enable Phone.
-2. Review the SMS region policy and allow the countries TELEKHATBOOT will serve.
+2. Review the SMS region policy and allow the countries WAYTELGRM will serve.
 3. Add the Android SHA-1 and SHA-256 fingerprints printed by the GitHub Actions step **Print Android signing fingerprints for Firebase Phone Auth**.
 4. Confirm the Android app registered in Firebase uses exactly \`com.telekhatboot.mobile\`.
 
 ## One-time Supabase Console setup
 
-Open [TELEKHATBOOT Third-Party Auth](https://supabase.com/dashboard/project/szzoempldrnhwtgjmtgi/auth/third-party) and add Firebase with Project ID \`telekhatboot\`.
+Open [WAYTELGRM Third-Party Auth](https://supabase.com/dashboard/project/szzoempldrnhwtgjmtgi/auth/third-party) and add Firebase with Project ID \`telekhatboot\`.
 
 Do not enable Supabase Phone Auth and do not configure Twilio.
 

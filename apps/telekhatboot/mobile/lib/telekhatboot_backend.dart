@@ -113,17 +113,37 @@ class TelekhatbootBackend {
 
   String _normalizePhone(String value) => normalizeInternationalPhone(value);
 
-  Future<void> sendPhoneOtp(String phone) async {
-    final completer = Completer<void>();
+  Future<bool> sendPhoneOtp(
+    String phone, {
+    required String displayName,
+  }) async {
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
+    final completer = Completer<bool>();
     await auth.verifyPhoneNumber(
       phoneNumber: _normalizePhone(phone),
       timeout: const Duration(seconds: 60),
       verificationCompleted: (credential) async {
         try {
-          await auth.signInWithCredential(credential);
-          if (!completer.isCompleted) completer.complete();
+          final response = await auth.signInWithCredential(credential);
+          final user = response.user ?? auth.currentUser;
+          if (user == null) {
+            throw StateError('Firebase sign-in returned no user');
+          }
+          await _ensureProfile(user, cleanName);
+          if (!completer.isCompleted) completer.complete(true);
         } catch (error, stack) {
-          if (!completer.isCompleted) completer.completeError(error, stack);
+          if (!completer.isCompleted) {
+            completer.completeError(error, stack);
+          } else {
+            try {
+              await auth.signOut();
+            } catch (_) {
+              // Preserve the original profile/bootstrap failure.
+            }
+          }
         }
       },
       verificationFailed: (error) {
@@ -131,14 +151,14 @@ class TelekhatbootBackend {
       },
       codeSent: (verificationId, resendToken) {
         _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
+        if (!completer.isCompleted) completer.complete(false);
       },
       codeAutoRetrievalTimeout: (verificationId) {
         _verificationId = verificationId;
-        if (!completer.isCompleted) completer.complete();
+        if (!completer.isCompleted) completer.complete(false);
       },
     );
-    await completer.future;
+    return completer.future;
   }
 
   Future<firebase_auth.UserCredential> verifyPhoneOtp({
@@ -162,33 +182,56 @@ class TelekhatbootBackend {
     final user = response.user ?? auth.currentUser;
     if (user == null) throw StateError('Firebase sign-in returned no user');
 
-    // Refresh the Firebase ID token before sending it to Supabase.
-    // Supabase evaluates this Firebase JWT under the anon DB role and RLS
-    // restricts it to this Firebase project and this token's UID.
-    await user.getIdToken(true);
-    final cleanName = displayName.trim();
-    if (cleanName.isEmpty || cleanName.length > 80) {
-      throw StateError('invalid_display_name');
-    }
-    await user.updateDisplayName(cleanName);
-    final existing = await client.from('profiles')
-        .select('id').eq('id', user.uid).maybeSingle();
-    if (existing == null) {
-      await client.from('profiles').insert({
-        'id': user.uid,
-        'username': 'u${user.uid}',
-        'display_name': cleanName,
-        'preferred_locale': 'ar',
-      });
-    } else {
-      await client.from('profiles').update({'display_name': cleanName})
-          .eq('id', user.uid);
+    try {
+      await _ensureProfile(user, displayName);
+    } catch (error) {
+      try {
+        await auth.signOut();
+      } catch (_) {
+        // Keep the profile bootstrap error as the primary failure.
+      }
+      rethrow;
     }
     _verificationId = null;
     return response;
   }
 
-  Future<void> signOut() => auth.signOut();
+  Future<void> _ensureProfile(
+    firebase_auth.User user,
+    String displayName,
+  ) async {
+    final cleanName = displayName.trim();
+    if (cleanName.isEmpty || cleanName.length > 80) {
+      throw StateError('invalid_display_name');
+    }
+
+    // Refresh the Firebase ID token before the first Supabase profile request.
+    await user.getIdToken(true);
+    await user.updateDisplayName(cleanName);
+
+    final existing = await client
+        .from('profiles')
+        .select('id')
+        .eq('id', user.uid)
+        .maybeSingle();
+    if (existing == null) {
+      final safeUid = user.uid.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '');
+      final username = 'u' + safeUid;
+      if (username.length < 3 || username.length > 32) {
+        throw StateError('invalid_firebase_uid_for_username');
+      }
+      await client.from('profiles').insert({
+        'id': user.uid,
+        'username': username,
+        'display_name': cleanName,
+        'preferred_locale': 'ar',
+      });
+    } else {
+      await client.from('profiles')
+          .update({'display_name': cleanName})
+          .eq('id', user.uid);
+    }
+  }
 
   Future<Map<String, dynamic>> findUser(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');
@@ -272,4 +315,5 @@ class TelekhatbootBackend {
     await client.from('user_blocks').delete()
       .eq('blocker_id', currentId).eq('blocked_id', userId);
   }
+  Future<void> signOut() => auth.signOut();
 }

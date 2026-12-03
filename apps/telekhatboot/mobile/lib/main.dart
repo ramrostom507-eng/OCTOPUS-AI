@@ -10,12 +10,17 @@ import 'telekhatboot_backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final backendReady = await TelekhatbootBackendConfig.initialize();
-  runApp(TelekhatbootApp(
-    backend: backendReady
-        ? TelekhatbootBackend(Supabase.instance.client)
-        : null,
-  ));
+  TelekhatbootBackend? backend;
+  try {
+    final backendReady = await TelekhatbootBackendConfig.initialize();
+    if (backendReady) {
+      backend = TelekhatbootBackend(Supabase.instance.client);
+    }
+  } catch (error, stackTrace) {
+    debugPrint('WAYTELGRM backend initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  runApp(TelekhatbootApp(backend: backend));
 }
 
 class TelekhatbootApp extends StatefulWidget {
@@ -28,6 +33,7 @@ class TelekhatbootApp extends StatefulWidget {
 
 class _TelekhatbootAppState extends State<TelekhatbootApp> {
   Locale _locale = _deviceLocale();
+  bool _guestMode = false;
 
   static Locale _deviceLocale() {
     final device = WidgetsBinding.instance.platformDispatcher.locale;
@@ -59,7 +65,7 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
     final isArabic = _locale.languageCode == 'ar';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TELEKHATBOOT',
+      title: 'WAYTELGRM',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -70,19 +76,102 @@ class _TelekhatbootAppState extends State<TelekhatbootApp> {
       ),
       home: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: widget.backend == null
-            ? InboxScreen(locale: _locale, onLocaleChanged: _setLocale)
-            : AuthGate(backend: widget.backend!, locale: _locale, onLocaleChanged: _setLocale),
+        child: _guestMode
+            ? InboxScreen(
+                locale: _locale,
+                onLocaleChanged: _setLocale,
+                onExitGuest: () => setState(() => _guestMode = false),
+              )
+            : widget.backend == null
+                ? BackendUnavailableScreen(
+                    locale: _locale,
+                    onLocaleChanged: _setLocale,
+                    onGuest: () => setState(() => _guestMode = true),
+                  )
+                : AuthGate(
+                    backend: widget.backend!,
+                    locale: _locale,
+                    onLocaleChanged: _setLocale,
+                    onGuest: () => setState(() => _guestMode = true),
+                  ),
+      ),
+    );
+  }
+}
+
+class BackendUnavailableScreen extends StatelessWidget {
+  const BackendUnavailableScreen({
+    super.key,
+    required this.locale,
+    required this.onLocaleChanged,
+    required this.onGuest,
+  });
+
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onGuest;
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String ar, String en, String fr) {
+      switch (locale.languageCode) {
+        case 'en': return en;
+        case 'fr': return fr;
+        default: return ar;
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('WAYTELGRM'),
+        actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_outlined, size: 60, color: Color(0xFF2457D6)),
+              const SizedBox(height: 18),
+              Text(
+                t(
+                  'تعذر تهيئة الاتصال بالخادم.',
+                  'The server connection could not be initialized.',
+                  'La connexion au serveur n’a pas pu être initialisée.',
+                ),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                t(
+                  'الاتصال بالخادم غير جاهز. يمكنك الدخول كزائر لتجربة واجهة التطبيق، لكن المحادثات هنا تجريبية وليست رسائل حقيقية.',
+                  'The server is not ready. You can enter as a guest to preview the app; chats shown here are demos, not real messages.',
+                  'Le serveur n’est pas prêt. Vous pouvez entrer comme invité pour voir l’interface ; les conversations sont des exemples.',
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: onGuest,
+                icon: const Icon(Icons.person_outline),
+                label: Text(t('دخول كزائر', 'Continue as guest', 'Continuer comme invité')),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key, required this.backend, required this.locale, required this.onLocaleChanged});
+  const AuthGate({super.key, required this.backend, required this.locale, required this.onLocaleChanged, required this.onGuest});
   final TelekhatbootBackend backend;
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onGuest;
 
   @override
   Widget build(BuildContext context) {
@@ -92,17 +181,18 @@ class AuthGate extends StatelessWidget {
         if (backend.currentUser != null) {
           return LiveInbox(backend: backend, locale: locale, onLocaleChanged: onLocaleChanged);
         }
-        return AuthScreen(backend: backend, locale: locale, onLocaleChanged: onLocaleChanged);
+        return AuthScreen(backend: backend, locale: locale, onLocaleChanged: onLocaleChanged, onGuest: onGuest);
       },
     );
   }
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, required this.backend, required this.locale, required this.onLocaleChanged});
+  const AuthScreen({super.key, required this.backend, required this.locale, required this.onLocaleChanged, required this.onGuest});
   final TelekhatbootBackend backend;
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onGuest;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -136,8 +226,11 @@ class _AuthScreenState extends State<AuthScreen> {
       // controller fallback so the button never depends on a nullable callback.
       final phone = _normalizedPhone ?? _phone.text;
       if (phone.trim().isEmpty) throw StateError('invalid_phone');
-      await widget.backend.sendPhoneOtp(phone);
-      if (mounted) setState(() => _codeSent = true);
+      final autoVerified = await widget.backend.sendPhoneOtp(
+        phone,
+        displayName: displayName,
+      );
+      if (mounted && !autoVerified) setState(() => _codeSent = true);
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
@@ -196,7 +289,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WAYTELGRM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [_LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged)],
       ),
       body: Center(
@@ -220,7 +313,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 14),
                   IntlPhoneField(
-                    // TELEKHATBOOT's first-use default is Syria; users can still choose any country.
+                    // WAYTELGRM's first-use default is Syria; users can still choose any country.
                     // A UK device locale must not silently turn a Syrian number into a +44 number.
                     initialCountryCode: 'SY',
                     disableLengthCheck: true,
@@ -260,6 +353,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: Text(_busy ? t('يرجى الانتظار…', 'Please wait…', 'Veuillez patienter…') :
                     (_codeSent ? t('تأكيد الرمز والدخول', 'Verify and continue', 'Vérifier et continuer') :
                       t('متابعة', 'Continue', 'Continuer'))),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : widget.onGuest,
+                  icon: const Icon(Icons.person_outline),
+                  label: Text(t('دخول كزائر بدون تسجيل', 'Enter as guest — no sign-up', 'Entrer comme invité — sans inscription')),
                 ),
               ],
             ),
@@ -346,7 +445,7 @@ class _LiveInboxState extends State<LiveInbox> {
     final user = widget.backend.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TELEKHATBOOT', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('WAYTELGRM', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           _LanguageMenu(locale: widget.locale, onChanged: widget.onLocaleChanged),
           IconButton(tooltip: t('تسجيل الخروج', 'Sign out', 'Déconnexion'), onPressed: _signOut, icon: const Icon(Icons.logout)),
@@ -452,9 +551,10 @@ class ConversationScreen extends StatelessWidget {
 
 // Kept as a visual-only preview for widget tests; the running app uses AuthGate.
 class InboxScreen extends StatelessWidget {
-  const InboxScreen({required this.locale, required this.onLocaleChanged, super.key});
+  const InboxScreen({required this.locale, required this.onLocaleChanged, required this.onExitGuest, super.key});
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onExitGuest;
 
   String t(String ar, String en, String fr) => locale.languageCode == 'en' ? en : locale.languageCode == 'fr' ? fr : ar;
 
@@ -466,12 +566,19 @@ class InboxScreen extends StatelessWidget {
       _ChatPreview(name: t('أحمد', 'Ahmed', 'Ahmed'), message: t('شكراً لك', 'Thank you', 'Merci'), time: t('أمس', 'Yesterday', 'Hier'), initials: 'A'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('TELEKHATBOOT'), actions: [_LanguageMenu(locale: locale, onChanged: onLocaleChanged)]),
+      appBar: AppBar(title: const Text('WAYTELGRM'), actions: [
+        _LanguageMenu(locale: locale, onChanged: onLocaleChanged),
+        IconButton(tooltip: t('خروج من وضع الزائر', 'Exit guest mode', 'Quitter le mode invité'), onPressed: onExitGuest, icon: const Icon(Icons.logout)),
+      ]),
       body: Column(children: [
         Container(margin: const EdgeInsets.all(16), padding: const EdgeInsets.all(16), width: double.infinity,
           decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF2457D6), Color(0xFF5938B8)]), borderRadius: BorderRadius.circular(20)),
-          child: Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text(t('المحادثات', 'Chats', 'Messages')))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t('تواصل مع العالم بلغتك', 'Connect with the world', 'Connectez-vous au monde'), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(t('وضع الزائر · محادثات تجريبية فقط', 'Guest mode · demo chats only', 'Mode invité · exemples uniquement'), style: const TextStyle(color: Colors.white70)),
+          ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text(t('المحادثات التجريبية', 'Demo chats', 'Exemples de conversations')))),
         Expanded(child: ListView(children: chats.map((chat) => ListTile(
           leading: CircleAvatar(child: Text(chat.initials)), title: Text(chat.name), subtitle: Text(chat.message), trailing: Text(chat.time),
         )).toList())),

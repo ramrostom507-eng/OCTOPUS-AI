@@ -1,9 +1,9 @@
-# TELEKHATBOOT Implementation Backlog
+# WAYTELGRM Implementation Backlog
 
 Priority legend: P0 = required before MVP; P1 = next release; P2 = later.
 
 ## P0 — Foundation
-- [ ] Create a standalone TELEKHATBOOT repository.
+- [ ] Create a standalone WAYTELGRM repository.
 - [ ] Select and document the app license and contribution policy.
 - [x] Create Flutter workspace and CI checks (Flutter analyze and widget tests pass in GitHub Actions).
 - [x] Define initial API contract and versioning (contract only; endpoints are not implemented).
