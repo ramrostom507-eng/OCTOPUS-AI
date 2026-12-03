@@ -8,22 +8,27 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Define technical architecture.
 - [x] Define OCTOPUS control-plane contract.
 - [x] Define privacy/security baseline.
-- [ ] Create dedicated Wateel Translate GitHub repository.
+- [x] Decide to keep source in a dedicated monorepo folder for now, with an extraction path to a separate repository.
 - [ ] Confirm product name, domain, and trademark availability.
 - [ ] Select hosting region and approve budget.
 
 ## Phase 1 — API and identity
-- [ ] Create API service and versioned OpenAPI specification.
+- [x] Create isolated Fastify API package and service entrypoint.
+- [ ] Publish versioned OpenAPI specification.
 - [ ] Implement authentication, user sessions, and client credentials.
 - [ ] Implement scopes, quotas, idempotency, and request IDs.
-- [ ] Implement PostgreSQL schema and migrations.
-- [ ] Implement health and capability endpoints.
-- [ ] Add provider adapter interfaces and mock adapters.
-- [ ] Add automated tests and CI.
+- [ ] Implement independent Supabase/PostgreSQL schema and migrations.
+- [x] Implement basic health endpoint.
+- [x] Add initial language registry endpoint.
+- [x] Add validated text-translation API contract.
+- [x] Add provider adapter interface and safe unconfigured-provider behavior.
+- [x] Add automated API tests for health, language registry, validation, and provider guard.
+- [ ] Configure CI and verify the service build in GitHub Actions.
 
 ## Phase 2 — Text and image MVP
-- [ ] Integrate first text provider behind adapter.
-- [ ] Implement language registry and text translation.
+- [ ] Approve a translation provider, data-processing terms, and spend limits.
+- [ ] Integrate first real text provider behind the adapter.
+- [ ] Implement language detection and text translation.
 - [ ] Implement OCR/image upload pipeline.
 - [ ] Implement content retention and deletion jobs.
 - [ ] Add usage metering and cost tracking.
@@ -52,4 +57,4 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 
 ## Current verified state
 
-Only the Phase 0 documents in this folder are committed by this foundation change. No application source code, deployed service, provider integration, payment flow, or live arm connection has been implemented or verified.
+The API scaffold and tests are committed. Translation itself is not active: no real provider or provider credentials are configured, and the text endpoint returns HTTP 503 until that is done. No Supabase connection, customer identity system, production deployment, payment flow, or live OCTOPUS arm connection has been implemented or verified.
