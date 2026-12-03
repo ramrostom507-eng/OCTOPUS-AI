@@ -90,3 +90,9 @@ Added a DeepL adapter alongside LibreTranslate. Provider selection is explicit t
 ## Account onboarding — 2026-12-03
 
 Added Supabase Auth sign-up/sign-in endpoints and connected them to the Arabic web client. API tests/build and dedicated Auth gateway tests passed on commit `4b39b33dfaf371f0f238af594b2c8afd2175ba55`. The client can create an account, sign in, create an API key, and submit translations with that key. The access token is kept in page memory only; users must sign in again after reload. The API key is shown once and can be pasted back into the password-style field on later visits. The gateway requires `SUPABASE_URL` and the public `SUPABASE_ANON_KEY`; the service-role key remains server-only for database operations. Auth provider errors are returned as generic messages rather than raw upstream payloads.
+
+## Security hardening — 2026-12-03
+
+- Added a per-process IP-based fixed-window throttle to sign-up and sign-in: five account requests per 15-minute window, with HTTP 429 and `Retry-After` on excess requests. The in-memory limiter is a protective baseline only; production deployments with multiple instances must enforce the same or stricter limit at a shared gateway/WAF or distributed rate-limit store.
+- Added baseline response headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`.
+- Added regression tests for authentication throttling and response headers. This does not replace provider-side abuse controls, email-confirmation policy, monitoring, or a distributed production limiter.
