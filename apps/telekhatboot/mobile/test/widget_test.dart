@@ -36,7 +36,7 @@ void main() {
   testWidgets('does not present demo conversations as real when backend is unavailable', (tester) async {
     await tester.pumpWidget(const TelekhatbootApp());
 
-    expect(find.text('TELEKHATBOOT'), findsOneWidget);
+    expect(find.text('WAYTELGRM'), findsOneWidget);
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
     expect(find.text('ليلى'), findsNothing);
     expect(find.text('المحادثات'), findsNothing);
