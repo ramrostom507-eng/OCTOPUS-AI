@@ -51,9 +51,9 @@ jobs:
           if not settings.exists() or not app.exists():
               raise SystemExit("Expected Flutter Kotlin Gradle files were not generated")
           a = app.read_text()
-          a = re.sub(r'applicationId\\s*=\\s*"[^"]+"',
+          a = re.sub(r'applicationId\s*=\s*"[^"]+"',
                      'applicationId = "com.telekhatboot.mobile"', a, count=1)
-          a = re.sub(r'namespace\\s*=\\s*"[^"]+"',
+          a = re.sub(r'namespace\s*=\s*"[^"]+"',
                      'namespace = "com.telekhatboot.mobile"', a, count=1)
           app.write_text(a)
           activity = Path("android/app/src/main/kotlin/com/telekhatboot/mobile/MainActivity.kt")
@@ -73,7 +73,7 @@ jobs:
       - name: Ensure INTERNET permission in the release manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\\n    <application|' "$f"
+          grep -q 'android.permission.INTERNET' "$f" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$f"
           grep -n 'android.permission.INTERNET' "$f"
       - name: Build release APK
         id: release_apk
