@@ -5,6 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telekhatboot/main.dart';
 import 'package:telekhatboot/telekhatboot_backend.dart';
 
+Widget previewApp() {
+  var locale = const Locale('ar');
+  return StatefulBuilder(
+    builder: (context, setState) => MaterialApp(
+      home: Directionality(
+        textDirection: locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        child: InboxScreen(
+          locale: locale,
+          onLocaleChanged: (next) => setState(() => locale = next),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
   test('normalizes international phone numbers with Arabic and Persian digits', () {
     expect(normalizeInternationalPhone('+963 944 123 456'), '+963944123456');
@@ -17,15 +32,17 @@ void main() {
     expect(() => normalizeInternationalPhone('+963abc123456'), throwsArgumentError);
   });
 
-
-  testWidgets('can select Arabic and render the inbox RTL', (tester) async {
+  testWidgets('does not present demo conversations as real when backend is unavailable', (tester) async {
     await tester.pumpWidget(const TelekhatbootApp());
 
     expect(find.text('TELEKHATBOOT'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.language));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('العربية'));
-    await tester.pumpAndSettle();
+    expect(find.text('تعذر تهيئة الاتصال بالخادم.'), findsOneWidget);
+    expect(find.text('ليلى'), findsNothing);
+    expect(find.text('المحادثات'), findsNothing);
+  });
+
+  testWidgets('can render the inbox preview RTL for visual tests', (tester) async {
+    await tester.pumpWidget(previewApp());
 
     expect(find.text('المحادثات'), findsOneWidget);
     expect(find.text('ليلى'), findsOneWidget);
@@ -38,8 +55,8 @@ void main() {
     expect(appDirection.textDirection, TextDirection.rtl);
   });
 
-  testWidgets('switches the inbox to English and LTR', (tester) async {
-    await tester.pumpWidget(const TelekhatbootApp());
+  testWidgets('preview switches to English and LTR', (tester) async {
+    await tester.pumpWidget(previewApp());
 
     await tester.tap(find.byIcon(Icons.language));
     await tester.pumpAndSettle();
@@ -51,8 +68,8 @@ void main() {
     expect(find.text('المحادثات'), findsNothing);
   });
 
-  testWidgets('switches the inbox to French', (tester) async {
-    await tester.pumpWidget(const TelekhatbootApp());
+  testWidgets('preview switches to French', (tester) async {
+    await tester.pumpWidget(previewApp());
 
     await tester.tap(find.byIcon(Icons.language));
     await tester.pumpAndSettle();
