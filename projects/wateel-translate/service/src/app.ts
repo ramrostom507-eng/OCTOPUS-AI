@@ -51,7 +51,7 @@ export function buildApp(provider:TextTranslationProvider=new UnconfiguredTransl
   try{job=await identity.startTranslationJob(key,parsed.data.text,parsed.data.targetLanguage,parsed.data.sourceLanguage);}
   catch{request.log.error("Translation job creation failed");return reply.code(502).send({error:"TRANSLATION_JOB_CREATE_FAILED"});}
   let reserved=false;
-  try{reserved=await identity.reserveTranslationQuota(job);}catch{await identity.failTranslationJob(job,"QUOTA_RESERVATION_FAILED").catch(()=>undefined);request.log.error("Quota reservation failed");return reply.code(502).send({error:"QUOTA_RESERVATION_FAILED"});}
+  try{reserved=await identity.reserveTranslationQuota(job);}catch{await identity.releaseTranslationQuota(job).catch(()=>undefined);await identity.failTranslationJob(job,"QUOTA_RESERVATION_FAILED").catch(()=>undefined);request.log.error("Quota reservation failed");return reply.code(502).send({error:"QUOTA_RESERVATION_FAILED"});}
   if(!reserved){await identity.failTranslationJob(job,"QUOTA_NOT_AVAILABLE").catch(()=>undefined);return reply.code(429).send({error:"QUOTA_NOT_AVAILABLE",message:"This API key has no active translation quota. Configure a plan before using the translation API."});}
   try{
     const result=await provider.translateText(parsed.data);
