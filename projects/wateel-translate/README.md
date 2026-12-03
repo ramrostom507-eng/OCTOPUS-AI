@@ -23,4 +23,6 @@ Wateel Translate is a separately deployable multilingual translation platform fo
 
 ## Current verified status
 
-The first Fastify API scaffold is committed under `service/`. It includes health, an initial language registry, validated text-translation request handling, a provider interface, and automated tests. No real translation provider, Supabase project, user authentication, production deployment, billing, or live OCTOPUS arm connection is configured yet. The text endpoint deliberately returns HTTP 503 until a real provider adapter is approved and configured.
+The current branch contains an Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible provider adapter, Supabase Auth/API-key integration, metadata-only translation jobs, quota reservation and usage metering, and optional idempotency keys. Automated API tests/build and OCTOPUS CI passed for the idempotency implementation before the latest quota-commit reliability hardening.
+
+A dedicated Supabase project (`WATEEL AI LABS`, Frankfurt) is active. The server still requires deployment secrets, an approved active quota plan, and a configured translation provider before customer translation can run. Live quota accounts were inspected and remain `not_configured`; no production migration, quota activation, provider credential, or deployment was applied. OCR, document translation, speech, realtime calls, payment activation, and production launch remain unimplemented.
