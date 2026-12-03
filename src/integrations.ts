@@ -17,6 +17,26 @@ export interface IntegrationBlueprint {
  */
 export const integrationBlueprints: IntegrationBlueprint[] = [
   {
+    id: "wateel-translate",
+    name: "Wateel Translate",
+    repository: "pending dedicated repository creation",
+    backend: "Independent translation platform; deployment and data stores owned by Wateel Translate",
+    discoveredInterfaces: [],
+    proposedCapabilities: [
+      "translation.health.read",
+      "translation.capabilities.read",
+      "translation.usage.aggregate.read",
+      "translation.provider.status.read"
+    ],
+    state: "adapter_required",
+    notes: [
+      "Standalone product with independent source, deployment, identity, database, storage, billing, and secrets.",
+      "OCTOPUS-AI is the ecosystem control plane for registration, health, approved orchestration, and aggregate operational visibility; it is not a runtime dependency for customer translation.",
+      "OCTOPUS must not receive translation text, audio, images, documents, provider credentials, or Wateelgram private messages by default.",
+      "The integration contract is documented in projects/wateel-translate/OCTOPUS-INTEGRATION-CONTRACT.md; no live endpoint or credentials exist yet."
+    ]
+  },
+  {
     id: "chatmalik",
     name: "ChatMALIK",
     repository: "ramrostom507-eng/ChatMALIK",
