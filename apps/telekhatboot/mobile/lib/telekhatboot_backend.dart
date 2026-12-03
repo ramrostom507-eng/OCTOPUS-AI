@@ -182,7 +182,16 @@ class TelekhatbootBackend {
     final user = response.user ?? auth.currentUser;
     if (user == null) throw StateError('Firebase sign-in returned no user');
 
-    await _ensureProfile(user, displayName);
+    try {
+      await _ensureProfile(user, displayName);
+    } catch (error) {
+      try {
+        await auth.signOut();
+      } catch (_) {
+        // Keep the profile bootstrap error as the primary failure.
+      }
+      rethrow;
+    }
     _verificationId = null;
     return response;
   }
@@ -206,8 +215,23 @@ class TelekhatbootBackend {
         .eq('id', user.uid)
         .maybeSingle();
     if (existing == null) {
-      final username = 'u' + user.uid.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '');
-      if (!RegExp(r'^[A-Za-z0-9_]{3,32}
+      final safeUid = user.uid.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '');
+      final username = 'u' + safeUid;
+      if (username.length < 3 || username.length > 32) {
+        throw StateError('invalid_firebase_uid_for_username');
+      }
+      await client.from('profiles').insert({
+        'id': user.uid,
+        'username': username,
+        'display_name': cleanName,
+        'preferred_locale': 'ar',
+      });
+    } else {
+      await client.from('profiles')
+          .update({'display_name': cleanName})
+          .eq('id', user.uid);
+    }
+  }
 
   Future<Map<String, dynamic>> findUser(String username) async {
     final normalized = username.trim().replaceFirst(RegExp(r'^@'), '');
