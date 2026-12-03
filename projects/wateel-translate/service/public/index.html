@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>واتيل للترجمة | Wateel Translate</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364f;--muted:#9aabc3;--accent:#65d6c3;--text:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0%,#1b3850 0,transparent 35%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(980px,calc(100% - 32px));margin:0 auto;padding:52px 0}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:var(--accent);color:#08211f;display:grid;place-items:center;font-size:25px;font-weight:900}
+    h1{font-size:clamp(28px,5vw,44px);margin:26px 0 8px}.sub{color:var(--muted);margin:0 0 30px}.card{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 24px 70px #0005}
+    .languages{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}label{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}select,textarea{width:100%;border:1px solid var(--line);background:#0b1525;color:var(--text);border-radius:12px;padding:13px;font:inherit}
+    textarea{min-height:190px;resize:vertical;line-height:1.8}button{border:0;border-radius:12px;background:var(--accent);color:#06211d;font:700 16px inherit;padding:14px 22px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;align-items:center;gap:14px;margin-top:16px}.status{color:var(--muted);font-size:13px}.output{margin-top:20px}.output textarea{background:#0d1b2b}.foot{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.8}
+    @media(max-width:620px){main{padding:30px 0}.languages{grid-template-columns:1fr}.card{padding:16px}.actions{align-items:stretch;flex-direction:column}button{width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="logo">و</div><div><strong>WATEEL TRANSLATE</strong><div class="status">ترجمة تتجاوز حدود اللغة</div></div></div>
+  <h1>قلها بلغتهم.</h1>
+  <p class="sub">ترجم النصوص بين اللغات بسهولة، مع اكتشاف لغة المصدر تلقائياً.</p>
+  <section class="card">
+    <div class="languages">
+      <div><label for="source">من اللغة</label><select id="source"><option value="">اكتشاف تلقائي</option></select></div>
+      <div><label for="target">إلى اللغة</label><select id="target"></select></div>
+    </div>
+    <label for="input">النص الأصلي</label>
+    <textarea id="input" maxlength="10000" placeholder="اكتب أو الصق النص الذي تريد ترجمته..."></textarea>
+    <div class="actions"><button id="translate">ترجم الآن</button><span class="status" id="status" role="status">جاهز للترجمة</span></div>
+    <div class="output"><label for="result">الترجمة</label><textarea id="result" readonly placeholder="ستظهر الترجمة هنا..."></textarea></div>
+    <div class="actions"><button id="copy" type="button" disabled>نسخ الترجمة</button></div>
+  </section>
+  <p class="foot">هذه نسخة التطوير الأولى. لا تُرسل النصوص لأي مزود حتى يتم ضبط عنوان مزود الترجمة ومراجعة شروط معالجة البيانات. لا تحفظ هذه الواجهة سجل ترجمتك.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let languages=[];
+async function init(){try{const r=await fetch('/v1/languages');const d=await r.json();languages=d.languages||[];for(const lang of languages){$('source').add(new Option(lang.name,lang.code));$('target').add(new Option(lang.name,lang.code));}$('target').value='en';}catch{$('status').textContent='تعذر تحميل اللغات';}}
+$('translate').addEventListener('click',async()=>{const text=$('input').value.trim();if(!text){$('status').textContent='اكتب النص أولاً';return;}const button=$('translate');button.disabled=true;$('status').textContent='جارٍ تنفيذ الترجمة...';$('result').value='';try{const body={text,targetLanguage:$('target').value,...($('source').value?{sourceLanguage:$('source').value}:{})};const r=await fetch('/v1/translations/text',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||'تعذر إتمام الترجمة');$('result').value=d.translatedText;$('status').textContent='اكتملت الترجمة'+(d.detectedSourceLanguage?' · اللغة المكتشفة: '+d.detectedSourceLanguage:'');$('copy').disabled=false;}catch(e){$('status').textContent=e.message;}finally{button.disabled=false;}});
+$('copy').addEventListener('click',async()=>{await navigator.clipboard.writeText($('result').value);$('status').textContent='تم نسخ الترجمة';});
+init();
+</script>
+</body>
+</html>
