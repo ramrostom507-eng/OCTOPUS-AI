@@ -604,7 +604,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (upstreamUrl.protocol !== "https:" || upstreamUrl.username || upstreamUrl.password || upstreamUrl.search || upstreamUrl.hash) {
         throw new Error("Invalid Supabase URL");
       }
-      upstreamUrl.pathname = upstreamUrl.pathname.replace(/\\/$/, "") + "/auth/v1/user";
+      upstreamUrl.pathname = upstreamUrl.pathname.replace(/\/$/, "") + "/auth/v1/user";
     } catch {
       return json({ ok: false, connected: false, stage: "configuration", error: "Wateelgram Supabase URL must be a valid HTTPS URL" }, 503, cors);
     }
