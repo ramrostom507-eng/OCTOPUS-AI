@@ -54,3 +54,13 @@ GitHub Actions runs the same test and build checks for changes to this project.
 ## Current implementation boundary
 
 The web client, versioned OpenAPI contract, provider adapter interface, LibreTranslate-compatible adapter, and API tests are implemented in source. No provider endpoint or API key is configured; no live translation, database, customer authentication, billing, image OCR, documents, speech, or real-time calls are active yet.
+
+
+## Translation provider configuration
+
+Select one provider explicitly on the server:
+
+- LibreTranslate: `WATEEL_TRANSLATION_PROVIDER=libretranslate`, `WATEEL_LIBRETRANSLATE_URL=https://...`, optional `WATEEL_LIBRETRANSLATE_API_KEY`.
+- DeepL: `WATEEL_TRANSLATION_PROVIDER=deepl`, `WATEEL_DEEPL_API_KEY=...`, optional `WATEEL_DEEPL_API_URL=https://api.deepl.com/v2/translate`. Keys ending in `:fx` default to the DeepL Free endpoint.
+
+Credentials must be configured in the hosting secret manager, never in the browser or repository. A provider remains disabled unless explicitly selected and correctly configured.
