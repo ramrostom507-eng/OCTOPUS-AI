@@ -1,3 +1,4 @@
+// Widget coverage for the production startup gate and the isolated visual inbox preview.
 // The stable SDK currently deprecates the Material import; keep tests aligned with the app until the replacement stabilizes.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
