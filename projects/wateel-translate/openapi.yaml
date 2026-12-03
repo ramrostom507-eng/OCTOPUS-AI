@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: Wateel Translate API
+  version: 0.2.0
+  description: Independent multilingual translation API. Translation content is not logged by application code.
+servers:
+  - url: https://YOUR-WATEEL-TRANSLATE-HOST
+paths:
+  /health:
+    get:
+      summary: Service health
+      responses:
+        "200":
+          description: Service health and provider configuration status
+  /v1/languages:
+    get:
+      summary: Initial language registry
+      responses:
+        "200":
+          description: Supported language list
+  /v1/translations/text:
+    post:
+      summary: Translate text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text, targetLanguage]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 10000 }
+                sourceLanguage: { type: string, minLength: 2, maxLength: 20, description: Omit for automatic detection }
+                targetLanguage: { type: string, minLength: 2, maxLength: 20 }
+      responses:
+        "200": { description: Translation completed }
+        "400": { description: Invalid request }
+        "502": { description: Provider failure }
+        "503": { description: Provider not configured }
