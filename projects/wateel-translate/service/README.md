@@ -64,3 +64,7 @@ Select one provider explicitly on the server:
 - DeepL: `WATEEL_TRANSLATION_PROVIDER=deepl`, `WATEEL_DEEPL_API_KEY=...`, optional `WATEEL_DEEPL_API_URL=https://api.deepl.com/v2/translate`. Keys ending in `:fx` default to the DeepL Free endpoint.
 
 Credentials must be configured in the hosting secret manager, never in the browser or repository. A provider remains disabled unless explicitly selected and correctly configured.
+
+## Account onboarding
+
+Configure `SUPABASE_URL` and the public `SUPABASE_ANON_KEY` to enable `POST /v1/auth/signup` and `POST /v1/auth/signin`. Keep `SUPABASE_SERVICE_ROLE_KEY` exclusively in the server secret manager. The Arabic client holds the access token in memory only; it is not written to localStorage or sessionStorage. Supabase Auth project-level email confirmation and abuse/rate limits should be configured before public launch.
