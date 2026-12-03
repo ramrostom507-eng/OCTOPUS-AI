@@ -23,6 +23,7 @@ export interface IdentityStore {
   validateApiKey(secret: string): Promise<ValidatedApiKey | null>;
   startTranslationJob(key: ValidatedApiKey, text: string, targetLanguage: string, sourceLanguage?: string): Promise<TranslationJob>;
   reserveTranslationQuota(job: TranslationJob): Promise<boolean>;
+  releaseTranslationQuota(job: TranslationJob): Promise<void>;
   completeTranslationJob(job: TranslationJob, providerCode: string, outputText: string): Promise<void>;
   failTranslationJob(job: TranslationJob, code: string): Promise<void>;
 }
@@ -94,6 +95,10 @@ export class SupabaseIdentityStore implements IdentityStore {
     });
     if (error) throw new Error("QUOTA_RESERVATION_FAILED");
     return data === true;
+  }
+  async releaseTranslationQuota(job: TranslationJob): Promise<void> {
+    const { error } = await this.client.rpc("wateel_release_quota", { p_quota_account_id: job.quotaAccountId, p_units: job.units });
+    if (error) throw new Error("QUOTA_RELEASE_FAILED");
   }
   async completeTranslationJob(job: TranslationJob, providerCode: string, outputText: string): Promise<void> {
     const { error } = await this.client.rpc("wateel_complete_translation_job", {
