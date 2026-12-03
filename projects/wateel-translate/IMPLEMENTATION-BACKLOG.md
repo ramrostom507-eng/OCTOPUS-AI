@@ -10,14 +10,18 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [x] Define privacy/security baseline.
 - [x] Keep source in a dedicated monorepo folder with an extraction path to a separate repository.
 - [ ] Confirm product name, domain, and trademark availability.
-- [ ] Select hosting region and approve budget.
+- [x] Confirm dedicated Supabase region: Frankfurt (`eu-central-1`).
 
 ## Phase 1 — API and identity
 - [x] Create isolated Fastify API package and service entrypoint.
 - [x] Publish initial versioned OpenAPI specification.
-- [ ] Implement authentication, user sessions, and client credentials.
-- [ ] Implement scopes, quotas, idempotency, and request IDs.
-- [x] Draft independent Supabase/PostgreSQL schema and RLS migration (not applied to a live project).
+- [ ] Connect Fastify API to Supabase Auth and the live Wateel data model.
+- [ ] Implement authenticated user sessions in the application.
+- [ ] Connect API-key validation/issuance to the existing database RPCs.
+- [ ] Enforce scopes, quotas, idempotency, and request IDs in the API.
+- [x] Establish a dedicated Supabase project; live project is active and healthy.
+- [x] Verify live database foundation: 11 migrations applied; profiles, metadata-only translation jobs, usage events, private API keys, tenant/client-app/quota tables, and billing ledgers exist with RLS enabled on application tables.
+- [ ] Reconcile the live 11-migration history into version-controlled source before future schema changes. The prototype migration in this branch is not the live schema and must not be pushed to the live project.
 - [x] Implement health and language registry endpoints.
 - [x] Implement validated text-translation API contract.
 - [x] Add provider adapter interface and safe unconfigured-provider behavior.
@@ -31,7 +35,7 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [ ] Verify real language detection and text translation against the configured provider.
 - [ ] Implement OCR/image upload pipeline.
 - [ ] Implement content retention and deletion jobs.
-- [ ] Add usage metering and cost tracking.
+- [ ] Connect live usage ledger and quota RPCs to translation requests.
 
 ## Phase 3 — Documents and speech
 - [ ] Add document parsing, translation, and export.
@@ -50,10 +54,14 @@ Status labels: `planned`, `in_progress`, `blocked`, `verified`.
 - [ ] Implement OCTOPUS arm adapter with metadata-only scopes.
 - [ ] Register Wateel Translate in OCTOPUS after its endpoint exists.
 - [ ] Integrate Wateelgram with dedicated client credentials.
-- [ ] Add billing and multi-provider payment orchestration.
+- [ ] Activate and test payment providers and multi-currency billing orchestration.
 - [ ] Complete GDPR/legal/security review.
 - [ ] Pilot launch and production readiness review.
 
 ## Current verified state
 
-The Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible adapter, API tests, and CI workflow are committed. The API and OCTOPUS CI workflows passed on commit `ce44172`. The LibreTranslate endpoint/key are not configured, so actual translation is not yet active. A dedicated Supabase schema and RLS migration are now drafted in source but have not been applied to a live Supabase project. No customer authentication, OCR, document processing, speech, realtime calls, billing, or production deployment is implemented or verified.
+The Arabic-first web client, Fastify API, OpenAPI contract, configurable LibreTranslate-compatible adapter, API tests, and CI workflow are committed on `feat/wateel-translate-foundation`. The Wateel Translate API and OCTOPUS CI workflows passed on commit `96e2312`.
+
+The dedicated Supabase project `WATEEL AI LABS` (`usfqobzmlsdoamjylbhe`, Frankfurt) is `ACTIVE_HEALTHY`. Its database already contains 11 applied migrations and a richer schema than the prototype SQL currently committed in this branch. The live schema includes Auth-linked profiles, metadata-only jobs, append-only usage events, hashed API-key storage, multi-tenant/client-app/quota foundations, and billing/payment ledgers. Application tables have RLS enabled. No schema migration was applied by this continuation.
+
+Important distinction: the live database foundations exist, but the Fastify service has not yet been wired to Supabase Auth, API-key RPCs, quota metering, or billing. Provider credentials are not configured, so actual text translation is still inactive. OCR, document processing, speech, realtime calls, and production deployment are not implemented or verified. The older prototype migration in this branch is not a deployable representation of the current live database and must not be pushed to that project.
