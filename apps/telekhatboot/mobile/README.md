@@ -9,6 +9,7 @@ Flutter Android/iOS app with Arabic RTL, English and French UI.
 - SMS/OTP phone-ownership verification is deliberately deferred to a later phase.
 - For the current no-SMS phase, enable the Supabase Phone provider and disable phone confirmation in Supabase Auth. If phone confirmation is enabled, signup will return a pending confirmation and this app will not pretend the account is ready.
 - Use a strong password (at least 8 characters). Do not share passwords or verification codes.
+- Phone numbers can be reassigned by mobile carriers. Do not enable SMS-based password recovery or treat the number as verified until the later ownership-verification/MFA phase is implemented.
 
 ## Future SMS verification
 
