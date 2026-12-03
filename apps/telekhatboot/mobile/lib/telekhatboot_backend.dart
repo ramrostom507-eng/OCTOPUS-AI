@@ -70,7 +70,7 @@ AuthErrorKind classifyAuthError(Object error) {
   if (has(['weak_password', 'password should be at least', 'password is too short'])) {
     return AuthErrorKind.weakPassword;
   }
-  if (has(['user_already_exists', 'phone number already registered', 'already been registered'])) {
+  if (has(['user_already_exists', 'phone number already registered', 'already registered', 'already been registered'])) {
     return AuthErrorKind.accountExists;
   }
   if (has(['invalid_credentials', 'invalid login credentials'])) {
