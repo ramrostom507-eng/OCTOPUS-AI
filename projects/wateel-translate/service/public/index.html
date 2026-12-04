@@ -30,17 +30,100 @@ main{width:min(980px,calc(100% - 28px));margin:auto;padding:28px 0 55px}.top{dis
 const PROJECT="https://usfqobzmlsdoamjylbhe.supabase.co";
 const PUBLIC_KEY="sb_publishable_xAczOCBtUXhUtYX9h5NbrA__stJD7Ms";
 const headers={"apikey":PUBLIC_KEY,"Content-Type":"application/json"};
-let accessToken="",apiKey="";
+let accessToken="",apiKey="",refreshTimer=0,refreshInFlight=null;
+const SESSION_STORAGE_KEY="wateel.auth.session.v1";
 const $=id=>document.getElementById(id);
+function readSavedSession(){try{const raw=localStorage.getItem(SESSION_STORAGE_KEY);return raw?JSON.parse(raw):null}catch{return null}}
+function saveSession(session){
+ if(typeof session?.access_token!=="string"||typeof session?.refresh_token!=="string")throw Error("SESSION_RESPONSE_INVALID");
+ const expiresIn=Number(session.expires_in)||3600;
+ const saved={access_token:session.access_token,refresh_token:session.refresh_token,expires_at:Math.floor(Date.now()/1000)+expiresIn};
+ localStorage.setItem(SESSION_STORAGE_KEY,JSON.stringify(saved));
+ accessToken=saved.access_token;
+ scheduleSessionRefresh(saved.expires_at);
+ return saved;
+}
+function clearSavedSession(){
+ if(refreshTimer)clearTimeout(refreshTimer);
+ refreshTimer=0;accessToken="";
+ try{localStorage.removeItem(SESSION_STORAGE_KEY)}catch{}
+}
+function showSignedIn(message="تم استعادة جلسة الدخول تلقائياً."){
+ $("authmsg").textContent=message;
+ $("keybox").classList.remove("hidden");
+ $("logout").classList.remove("hidden");
+ $("signup").disabled=true;$("signin").disabled=true;
+}
+function showSignedOut(message="أنشئ حساباً أو سجّل الدخول للبدء."){
+ $("keybox").classList.add("hidden");
+ $("logout").classList.add("hidden");
+ $("signup").disabled=false;$("signin").disabled=false;
+ $("authmsg").textContent=message;
+}
+function scheduleSessionRefresh(expiresAt){
+ if(refreshTimer)clearTimeout(refreshTimer);
+ const delay=Math.max(1000,expiresAt*1000-Date.now()-60_000);
+ refreshTimer=setTimeout(()=>refreshSavedSession(),delay);
+}
+async function refreshSavedSession(){
+ if(refreshInFlight)return refreshInFlight;
+ refreshInFlight=(async()=>{
+  const saved=readSavedSession();
+  if(!saved?.refresh_token){clearSavedSession();showSignedOut();return false}
+  try{
+   const response=await fetch(PROJECT+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers,body:JSON.stringify({refresh_token:saved.refresh_token})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){
+    if(response.status===400||response.status===401){clearSavedSession();showSignedOut("انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى.");return false}
+    scheduleSessionRefresh(Math.floor(Date.now()/1000)+60);return false;
+   }
+   saveSession(data);showSignedIn();return true;
+  }catch{
+   scheduleSessionRefresh(Math.floor(Date.now()/1000)+60);return false;
+  }
+ })().finally(()=>{refreshInFlight=null});
+ return refreshInFlight;
+}
+async function restoreSession(){
+ const saved=readSavedSession();
+ if(!saved?.access_token||!saved?.refresh_token){showSignedOut();return false}
+ accessToken=saved.access_token;
+ const expiresAt=Number(saved.expires_at)||0;
+ if(expiresAt*1000>Date.now()+90_000){
+  scheduleSessionRefresh(expiresAt);showSignedIn();return true;
+ }
+ return await refreshSavedSession();
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible"){
+  const saved=readSavedSession();
+  if(saved&&Number(saved.expires_at)*1000<Date.now()+90_000)void refreshSavedSession();
+ }
+});
 async function call(path,opts={}){const r=await fetch(PROJECT+path,{...opts,headers:{...headers,...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذر تنفيذ الطلب ("+r.status+")");return d}
-async function auth(mode){const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<8){$("authmsg").textContent="أدخل بريداً صحيحاً وكلمة مرور من 8 أحرف على الأقل.";return}const btn=$(mode);btn.disabled=true;$("authmsg").textContent="جارٍ الاتصال…";try{const path=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";const d=await call(path,{method:"POST",body:JSON.stringify({email,password})});if(mode==="signup"&&!d.access_token){$("authmsg").textContent="تم إنشاء الحساب. افحص بريدك لتأكيده، ثم سجّل الدخول.";return}accessToken=d.access_token;$("authmsg").textContent="تم تسجيل الدخول بنجاح."; $("keybox").classList.remove("hidden");$("logout").classList.remove("hidden");}catch(e){$("authmsg").textContent=e.message}finally{btn.disabled=false}}
+async function auth(mode){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||password.length<8){$("authmsg").textContent="أدخل بريداً صحيحاً وكلمة مرور من 8 أحرف على الأقل.";return}
+ const btn=$(mode);btn.disabled=true;$("authmsg").textContent="جارٍ الاتصال…";
+ try{
+  const path=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";
+  const d=await call(path,{method:"POST",body:JSON.stringify({email,password})});
+  if(mode==="signup"&&!d.access_token){$("authmsg").textContent="تم إنشاء الحساب. افحص بريدك لتأكيده، ثم سجّل الدخول.";return}
+  saveSession(d);showSignedIn("تم تسجيل الدخول، وسيبقى الحساب محفوظاً عند فتح المنصة لاحقاً.");
+ }catch(e){$("authmsg").textContent=e.message}
+ finally{btn.disabled=false}
+}
 $("signup").onclick=()=>auth("signup");$("signin").onclick=()=>auth("signin");
-$("logout").onclick=()=>{accessToken="";apiKey="";$("apikey").value="";$("keybox").classList.add("hidden");$("logout").classList.add("hidden");$("authmsg").textContent="تم تسجيل الخروج."};
+$("logout").onclick=async()=>{
+ const token=accessToken;clearSavedSession();apiKey="";$("apikey").value="";
+ try{if(token)await fetch(PROJECT+"/auth/v1/logout",{method:"POST",headers:{...headers,Authorization:"Bearer "+token}})}catch{}
+ showSignedOut("تم تسجيل الخروج من هذا الجهاز.");
+};
 $("newkey").onclick=async()=>{if(!accessToken)return;$("newkey").disabled=true;try{const d=await call("/functions/v1/api-keys",{method:"POST",headers:{Authorization:"Bearer "+accessToken},body:JSON.stringify({label:"Wateel Web"})});apiKey=d.key||"";$("apikey").value=apiKey;$("apikey").type="password";$("togglekey").disabled=!apiKey;$("copykey").disabled=!apiKey;$("togglekey").textContent="إظهار المفتاح";$("keyactionmsg").textContent=apiKey?"اضغط إظهار لرؤية المفتاح، أو نسخ المفتاح لحفظه.":"لم يُرجع الخادم قيمة المفتاح. لا تغلق الصفحة وراجع إعداد إنشاء المفتاح."; $("keymsg").textContent="احفظ المفتاح الآن؛ لن يظهر كاملاً مرة أخرى. الحصة: "+(d.quota?.status||"غير مهيأة");}catch(e){$("keymsg").textContent=e.message}finally{$("newkey").disabled=false}};
 $("apikey").addEventListener("input",e=>apiKey=e.target.value.trim());
 $("togglekey").onclick=()=>{if(!apiKey)return;const reveal=$("apikey").type==="password";$("apikey").type=reveal?"text":"password";$("togglekey").textContent=reveal?"إخفاء المفتاح":"إظهار المفتاح"};
 $("copykey").onclick=async()=>{if(!apiKey)return;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(apiKey)}else{const field=$("apikey");const wasHidden=field.type==="password";field.type="text";field.focus();field.select();field.setSelectionRange(0,field.value.length);const ok=document.execCommand("copy");if(wasHidden)field.type="password";if(!ok)throw Error("تعذر النسخ تلقائياً؛ أظهر المفتاح وحدده ثم انسخه من قائمة الهاتف.");} $("keyactionmsg").textContent="تم نسخ مفتاح API. احفظه في مكان آمن ولا تشاركه."; }catch(e){$("keyactionmsg").textContent=e.message||"تعذر النسخ. استخدم إظهار المفتاح ثم حدده وانسخه يدوياً."}};
-async function init(){try{const [h,l]=await Promise.all([call("/functions/v1/health"),call("/functions/v1/languages")]);$("health").textContent=h.capabilities?.provider_configured?"الخدمة جاهزة":"الخدمة تعمل · المحرك غير مهيأ";$("platformstatus").textContent="الخدمة: "+h.status+" — الترجمة النصية: "+(h.capabilities?.provider_configured?"مهيأة":"بانتظار إعداد محرك الترجمة")+" — الصور والمستندات والصوت والمكالمات: غير مفعّلة حالياً.";const langs=l.data||[];for(const x of langs){$("source").add(new Option(x.native_name||x.name,x.code));$("target").add(new Option(x.native_name||x.name,x.code))}$("target").value="en";}catch(e){$("health").textContent="تعذر الاتصال";$("platformstatus").textContent=e.message}}
+async function init(){try{await restoreSession();const [h,l]=await Promise.all([call("/functions/v1/health"),call("/functions/v1/languages")]);$("health").textContent=h.capabilities?.provider_configured?"الخدمة جاهزة":"الخدمة تعمل · المحرك غير مهيأ";$("platformstatus").textContent="الخدمة: "+h.status+" — الترجمة النصية: "+(h.capabilities?.provider_configured?"مهيأة":"بانتظار إعداد محرك الترجمة")+" — الصور والمستندات والصوت والمكالمات: غير مفعّلة حالياً.";const langs=l.data||[];for(const x of langs){$("source").add(new Option(x.native_name||x.name,x.code));$("target").add(new Option(x.native_name||x.name,x.code))}$("target").value="en";}catch(e){$("health").textContent="تعذر الاتصال";$("platformstatus").textContent=e.message}}
 $("translate").onclick=async()=>{
  const text=$("input").value.trim();
  if(!text){$("transmsg").textContent="اكتب النص أولاً.";return}
